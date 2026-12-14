@@ -3,10 +3,6 @@
   <PropertyGroup>
     <RootNamespace>TreasuryPortal.Web</RootNamespace>
     <AssemblyName>TreasuryPortal.Web</AssemblyName>
-    <!-- Angular-клиент: при publish собирается в prod-режиме и кладётся в wwwroot -->
-    <SpaRoot>..\TreasuryPortal.Client\</SpaRoot>
-    <!-- dotnet publish -p:BuildSpa=false — если CI собирает клиент отдельным шагом и сам кладёт dist в wwwroot -->
-    <BuildSpa Condition="'$(BuildSpa)' == ''">true</BuildSpa>
   </PropertyGroup>
 
   <ItemGroup>
@@ -23,9 +19,11 @@
     <ProjectReference Include="..\TreasuryPortal.DbCore\TreasuryPortal.DbCore.csproj" />
     <ProjectReference Include="..\TreasuryPortal.Integrations\TreasuryPortal.Integrations.csproj" />
     <!--
-      Ссылка на клиент нужна Visual Studio: без неё обозреватель решений не связывает проекты,
-      а профиль запуска не поднимает клиент. Выхода сборки у esproj нет (ReferenceOutputAssembly),
-      клиент по-прежнему собирают цели EnsureSpaDependencies и PublishSpa ниже.
+      Клиент — как в шаблоне Visual Studio «ASP.NET Core with Angular». По этой ссылке esproj
+      ставит npm-пакеты при сборке, а при publish выполняет npm run build и кладёт клиент
+      в wwwroot. Своих целей для клиента здесь нет, иначе он собирался бы дважды.
+      Без ссылки Visual Studio не связывает проекты, и профиль запуска не поднимает клиент.
+      Сборки .NET у esproj нет (ReferenceOutputAssembly).
     -->
     <ProjectReference Include="..\TreasuryPortal.Client\TreasuryPortal.Client.esproj">
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
@@ -39,30 +37,5 @@
     <!-- Образец того, что заводится в Vault: только для чтения людьми, ни в сборку, ни на сервер не попадает -->
     <Content Update="appsettings.Vault.example.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
   </ItemGroup>
-
-  <!-- Первая Debug-сборка: ставим npm-зависимости клиента, чтобы ng serve поднялся с первого F5 -->
-  <Target Name="EnsureSpaDependencies" BeforeTargets="Build"
-          Condition="'$(Configuration)' == 'Debug' And Exists('$(SpaRoot)package.json') And !Exists('$(SpaRoot)node_modules')">
-    <Exec Command="node --version" ContinueOnError="true" StandardOutputImportance="low">
-      <Output TaskParameter="ExitCode" PropertyName="NodeExitCode" />
-    </Exec>
-    <Error Condition="'$(NodeExitCode)' != '0'" Text="Для сборки и запуска клиента нужен Node.js: https://nodejs.org" />
-    <Message Importance="high" Text="Ставлю npm-пакеты клиента (только при первой сборке)..." />
-    <Exec WorkingDirectory="$(SpaRoot)" Command="npm install" />
-  </Target>
-
-  <!-- publish: свежая prod-сборка клиента, её файлы — в wwwroot публикации -->
-  <Target Name="PublishSpa" AfterTargets="ComputeFilesToPublish" Condition="'$(BuildSpa)' == 'true'">
-    <Exec WorkingDirectory="$(SpaRoot)" Command="npm ci" />
-    <Exec WorkingDirectory="$(SpaRoot)" Command="npm run build" />
-    <ItemGroup>
-      <SpaDistFiles Include="$(SpaRoot)dist\**" />
-      <ResolvedFileToPublish Include="@(SpaDistFiles->'%(FullPath)')" Exclude="@(ResolvedFileToPublish)">
-        <RelativePath>wwwroot\%(RecursiveDir)%(FileName)%(Extension)</RelativePath>
-        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-        <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
-      </ResolvedFileToPublish>
-    </ItemGroup>
-  </Target>
 
 </Project>

@@ -36,9 +36,10 @@ dotnet run --project src/TreasuryPortal.Web --launch-profile https
 
 Первая Debug-сборка сама сделает `npm install` в клиенте, а приложение само поднимет `ng serve`.
 
-Клиент подключён к решению как `TreasuryPortal.Client.esproj`, поэтому Visual Studio видит его
-в обозревателе решений и умеет запускать (`npm start`). Собирать его сам esproj не пытается —
-это делают цели в `TreasuryPortal.Web.csproj`, иначе клиент собирался бы дважды. Запускать
+Клиент подключён к решению как `TreasuryPortal.Client.esproj` — так же, как в шаблоне Visual Studio
+«ASP.NET Core with Angular». Visual Studio видит его в обозревателе решений и умеет запускать
+(`npm start`), а npm-пакеты esproj ставит сам при сборке. Обычная сборка клиент не собирает —
+при отладке его отдаёт `ng serve`, а собирает `dotnet publish` (см. ниже). Запускать
 по-прежнему нужно `TreasuryPortal.Web` — он и поднимет `ng serve`.
 
 В Development браузер ходит только на Kestrel или IIS Express: они проводят Windows-аутентификацию
@@ -81,8 +82,8 @@ dotnet publish src/TreasuryPortal.Web -c Release -o publish
 Затем скопировать содержимое `publish` в `D:\Sites\TreasuryPortal`. Если сайт уже работает,
 сначала положите в папку `app_offline.htm` — иначе DLL будут заняты процессом.
 
-`dotnet publish` сам выполнит `npm ci` и `ng build` и положит клиент в `wwwroot`. Если CI собирает
-клиент отдельным шагом: `-p:BuildSpa=false`, а `dist` положить в `wwwroot` самостоятельно.
+`dotnet publish` соберёт и клиент: esproj выполнит `npm run build` и положит содержимое `dist`
+в `wwwroot`. Поэтому на машине, где идёт публикация, нужен Node.js.
 
 Скрипт создаёт пул без managed-кода и сайт, выключает Anonymous и включает Windows-аутентификацию,
 а `/health` оставляет анонимным. Аутентификация пишется в `applicationHost.config`: в `web.config`
