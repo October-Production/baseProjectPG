@@ -3,10 +3,10 @@ using Microsoft.Extensions.Options;
 
 namespace TreasuryPortal.Web.Auth;
 
-/// <summary>Требование «у пользователя есть это право».</summary>
-public sealed class PermissionRequirement(string permission) : IAuthorizationRequirement
+/// <summary>Требование «у пользователя есть хотя бы одно из этих прав».</summary>
+public sealed class PermissionRequirement(IReadOnlyList<string> permissions) : IAuthorizationRequirement
 {
-    public string Permission { get; } = permission;
+    public IReadOnlyList<string> Permissions { get; } = permissions;
 }
 
 /// <summary>
@@ -21,7 +21,7 @@ public sealed class PermissionAuthorizationHandler : AuthorizationHandler<Permis
     protected override Task HandleRequirementAsync(
         AuthorizationHandlerContext context, PermissionRequirement requirement)
     {
-        if (context.User.HasClaim(AppClaimTypes.Permission, requirement.Permission))
+        if (requirement.Permissions.Any(permission => context.User.HasClaim(AppClaimTypes.Permission, permission)))
         {
             context.Succeed(requirement);
         }
@@ -31,9 +31,9 @@ public sealed class PermissionAuthorizationHandler : AuthorizationHandler<Permis
 }
 
 /// <summary>
-/// Собирает политику «нужно право X» при первом обращении к ней, поэтому новое право не нужно
-/// регистрировать в Program.cs — достаточно константы в <see cref="AppPermissions"/> и
-/// атрибута <see cref="AuthorizePermAttribute"/> на контроллере или действии.
+/// Собирает политику «нужно право X» (или «X либо Y») при первом обращении к ней, поэтому новое
+/// право не нужно регистрировать в Program.cs — достаточно константы в <see cref="AppPermissions"/>
+/// и атрибута <see cref="AuthorizePermAttribute"/> на контроллере или действии.
 /// </summary>
 public sealed class PermissionPolicyProvider(IOptions<AuthorizationOptions> options)
     : DefaultAuthorizationPolicyProvider(options)
@@ -45,11 +45,19 @@ public sealed class PermissionPolicyProvider(IOptions<AuthorizationOptions> opti
             return await base.GetPolicyAsync(policyName);
         }
 
-        var permission = policyName[AppPolicies.PermissionPrefix.Length..];
+        var permissions = policyName[AppPolicies.PermissionPrefix.Length..].Split(
+            AppPolicies.PermissionSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        // Политика без прав никого бы не пустила; null — та же ошибка «политика не найдена»,
+        // что и у опечатки в имени обычной политики
+        if (permissions.Length == 0)
+        {
+            return null;
+        }
 
         return new AuthorizationPolicyBuilder()
             .RequireAuthenticatedUser()
-            .AddRequirements(new PermissionRequirement(permission))
+            .AddRequirements(new PermissionRequirement(permissions))
             .Build();
     }
 }

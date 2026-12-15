@@ -1,0 +1,108 @@
+<div class="tp-page">
+  <tp-page-header [title]="value()?.name || isin()" [subtitle]="value() ? value()!.isin + ' · ' + value()!.type : ''">
+    <a matButton routerLink="/securities/catalog">
+      <mat-icon>arrow_back</mat-icon>
+      До переліку
+    </a>
+  </tp-page-header>
+
+  @if (isLoading()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  @if (value(); as card) {
+    <section class="tp-card">
+      <h2>Параметри випуску</h2>
+      <dl class="facts">
+        <div>
+          <dt>ISIN</dt>
+          <dd class="tp-mono">{{ card.isin }}</dd>
+        </div>
+        <div>
+          <dt>Тип</dt>
+          <dd>{{ card.type }}</dd>
+        </div>
+        <div>
+          <dt>Статус</dt>
+          <dd>{{ card.status }}</dd>
+        </div>
+        <div class="wide">
+          <dt>Емітент</dt>
+          <dd>{{ card.issuer }} <span class="tp-muted">· код {{ card.issuerCode }}</span></dd>
+        </div>
+        <div>
+          <dt>Валюта</dt>
+          <dd>{{ card.currency }}</dd>
+        </div>
+        <div>
+          <dt>Номінал</dt>
+          <dd class="tp-num-inline">{{ card.nominal | amount }}</dd>
+        </div>
+        <div>
+          <dt>Купон, % річних</dt>
+          <dd>{{ card.couponRate == null ? '—' : (card.couponRate | amount) }}</dd>
+        </div>
+        <div>
+          <dt>Купонів на рік</dt>
+          <dd>{{ card.couponsPerYear ?? '—' }}</dd>
+        </div>
+        <div>
+          <dt>Дата випуску</dt>
+          <dd>{{ (card.issueDate | appDate) || '—' }}</dd>
+        </div>
+        <div>
+          <dt>Дата погашення</dt>
+          <dd>{{ (card.maturityDate | appDate) || '—' }}</dd>
+        </div>
+        <div>
+          <dt>Обсяг випуску, шт.</dt>
+          <dd>{{ card.issueVolume == null ? '—' : (card.issueVolume | amount: 0) }}</dd>
+        </div>
+        <div>
+          <dt>Депозитарій</dt>
+          <dd>{{ card.depository || '—' }}</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="tp-card">
+      <h2>Графік купонів</h2>
+      @if (card.coupons.length) {
+        <div class="coupons">
+          <table mat-table class="tp-table" [dataSource]="card.coupons">
+            <ng-container matColumnDef="number">
+              <th mat-header-cell *matHeaderCellDef>№</th>
+              <td mat-cell *matCellDef="let row">{{ row.number }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="paymentDate">
+              <th mat-header-cell *matHeaderCellDef>Дата виплати</th>
+              <td mat-cell *matCellDef="let row">{{ row.paymentDate | appDate }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="rate">
+              <th mat-header-cell class="tp-num" *matHeaderCellDef>Ставка, %</th>
+              <td mat-cell class="tp-num" *matCellDef="let row">{{ row.rate | amount }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="amountPerSecurity">
+              <th mat-header-cell class="tp-num" *matHeaderCellDef>Сума на 1 папір</th>
+              <td mat-cell class="tp-num" *matCellDef="let row">{{ row.amountPerSecurity | amount }}</td>
+            </ng-container>
+
+            <tr mat-header-row *matHeaderRowDef="couponColumns; sticky: true"></tr>
+            <tr
+              mat-row
+              *matRowDef="let row; columns: couponColumns"
+              [class.next]="row.number === nextCouponNumber()"
+            ></tr>
+          </table>
+        </div>
+      } @else {
+        <p class="tp-muted">Купонів немає</p>
+      }
+    </section>
+  } @else if (!isLoading() && hasError()) {
+    <tp-empty-state icon="search_off" message="Не вдалося відкрити картку цінного паперу" />
+  }
+</div>

@@ -18,8 +18,9 @@ builder.Services.AddSingleton<ISettingsHolder, SettingsHolder>();
 // Слой данных: репозитории, системный журнал и его фоновая запись
 builder.Services.AddDbCore(builder.Configuration);
 
-// Внешние сервисы (SOAP и REST): клиенты и сами сервисы. Журнал они берут у слоя данных
-builder.Services.AddIntegrations(builder.Configuration);
+// Внешние сервисы (SOAP и REST): клиенты и сами сервисы. Журнал они берут у слоя данных.
+// Окружение нужно, чтобы подделки сервисов (Integrations:Fake) включались только при отладке
+builder.Services.AddIntegrations(builder.Configuration, builder.Environment);
 
 // Доменная аутентификация, веб-роли и права из базы
 builder.Services.AddTreasuryAuthentication(builder.Configuration);
@@ -32,7 +33,9 @@ builder.Services.AddTreasuryRealtime();
 // эндпоинтов (/health, ответы обработчика ошибок) свои, и общими они не становятся.
 builder.Services
     .AddControllers()
-    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(StringEnums()));
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(StringEnums()))
+    // Ошибки проверки тела запроса — с украинским текстом в detail, его покажет клиент
+    .ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = ValidationResponses.Create);
 
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(StringEnums()));
 

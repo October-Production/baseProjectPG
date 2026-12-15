@@ -28,6 +28,19 @@ export function toDate(value: Date | string | null | undefined): Date | null {
 }
 
 /**
+ * Дата для типизированного тела запроса (DateOnly на сервере): yyyy-MM-dd по местному календарю.
+ * toISOString() сюда не годится: он переводит в UTC, и полночь по Киеву становится вчерашним днём.
+ */
+export function toIsoDate(value: Date | null | undefined): string | null {
+  if (!value) {
+    return null;
+  }
+  const month = String(value.getMonth() + 1).padStart(2, '0');
+  const day = String(value.getDate()).padStart(2, '0');
+  return `${value.getFullYear()}-${month}-${day}`;
+}
+
+/**
  * Процедуры сохранения читают даты как MM/dd/yyyy — именно таким текстом их и отправляем,
  * чтобы преобразование на стороне базы не зависело от часового пояса браузера.
  */

@@ -55,21 +55,75 @@
 <mat-sidenav-container class="tp-shell" [class.collapsed]="collapsed()">
   <mat-sidenav mode="side" opened disableClose class="tp-sidenav">
     <mat-nav-list>
-      @for (item of items(); track item.path) {
-        <a
-          mat-list-item
-          [routerLink]="item.path"
-          routerLinkActive="active"
-          [matTooltip]="collapsed() ? item.title : ''"
-          matTooltipPosition="right"
-        >
-          <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
-          @if (!collapsed()) {
-            <span matListItemTitle>{{ item.title }}</span>
+      @for (entry of items(); track entryKey(entry)) {
+        @if (asGroup(entry); as group) {
+          @if (collapsed()) {
+            <!-- Свёрнутое меню: иконка блока открывает его пункты выпадающим списком -->
+            <button
+              mat-list-item
+              type="button"
+              [class.active]="isGroupActive(group)"
+              [matMenuTriggerFor]="groupMenu"
+              [matMenuTriggerData]="{ group: group }"
+              [matTooltip]="group.title"
+              matTooltipPosition="right"
+            >
+              <mat-icon matListItemIcon>{{ group.icon }}</mat-icon>
+            </button>
+          } @else {
+            <button
+              mat-list-item
+              type="button"
+              class="group"
+              [class.has-active]="isGroupActive(group)"
+              [attr.aria-expanded]="isOpen(group)"
+              (click)="toggleGroup(group)"
+            >
+              <mat-icon matListItemIcon>{{ group.icon }}</mat-icon>
+              <span matListItemTitle>{{ group.title }}</span>
+              <!-- Иконка внутри span: класс matListItemMeta на самом mat-icon перебивает шрифт иконок -->
+              <span matListItemMeta class="chevron" [class.open]="isOpen(group)">
+                <mat-icon>expand_more</mat-icon>
+              </span>
+            </button>
+
+            @if (isOpen(group)) {
+              @for (child of group.children; track child.path) {
+                <a mat-list-item class="child" [routerLink]="child.path" routerLinkActive="active">
+                  <mat-icon matListItemIcon>{{ child.icon }}</mat-icon>
+                  <span matListItemTitle [title]="child.title">{{ child.title }}</span>
+                </a>
+              }
+            }
           }
-        </a>
+        } @else if (asLink(entry); as link) {
+          <a
+            mat-list-item
+            [routerLink]="link.path"
+            routerLinkActive="active"
+            [matTooltip]="collapsed() ? link.title : ''"
+            matTooltipPosition="right"
+          >
+            <mat-icon matListItemIcon>{{ link.icon }}</mat-icon>
+            @if (!collapsed()) {
+              <span matListItemTitle>{{ link.title }}</span>
+            }
+          </a>
+        }
       }
     </mat-nav-list>
+
+    <mat-menu #groupMenu="matMenu" xPosition="after" class="tp-nav-flyout">
+      <ng-template matMenuContent let-group="group">
+        <div class="flyout-title">{{ group.title }}</div>
+        @for (child of group.children; track child.path) {
+          <a mat-menu-item [routerLink]="child.path" routerLinkActive="active">
+            <mat-icon>{{ child.icon }}</mat-icon>
+            <span>{{ child.title }}</span>
+          </a>
+        }
+      </ng-template>
+    </mat-menu>
   </mat-sidenav>
 
   <mat-sidenav-content>

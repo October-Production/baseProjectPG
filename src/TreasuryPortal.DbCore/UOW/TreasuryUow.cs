@@ -20,11 +20,13 @@ public sealed class TreasuryUow(PgDataSource dataSource, ISystemLog log) : ITrea
     private readonly Lazy<IDictionaryRepository> _dictionaries =
         new(() => new DictionaryRepository(dataSource, log));
 
-    // Новая сущность добавляется одним полем и одним свойством:
-    // private readonly Lazy<IPaymentOrderRepository> _paymentOrders =
-    //     new(() => new PaymentOrderRepository(dataSource, log));
+    // Новая сущность добавляется одним полем и одним свойством
+    private readonly Lazy<ISecurityDealRepository> _securityDeals =
+        new(() => new SecurityDealRepository(dataSource, log));
 
     public IAuthorizationRepository Authorization => _authorization.Value;
 
     public IDictionaryRepository Dictionaries => _dictionaries.Value;
+
+    public ISecurityDealRepository SecurityDeals => _securityDeals.Value;
 }

@@ -20,7 +20,7 @@ TreasuryPortal/
   src/TreasuryPortal.Integrations/   Внешние сервисы: клиенты SOAP и REST и сами сервисы
   src/TreasuryPortal.Client/         Angular 22 (zoneless, signals, Angular Material)
   deploy/                            Скрипт создания сайта IIS с Windows-аутентификацией
-  db/                                Что должно быть в базе, чтобы портал заработал
+  db/                                Что должно быть в базе, чтобы портал заработал, и образцы функций макета
 ```
 
 **Зачем в зависимостях `Microsoft.AspNetCore.SpaServices.Extensions`.** Пакет работает только
@@ -108,8 +108,28 @@ public sealed class DictionaryController(...) : ControllerCore(...)
 ```
 
 Атрибут на контроллере закрывает все его действия; его можно поставить и на отдельное
-действие. Если он стоит и там, и там, пользователю нужны оба права. Политику регистрировать
-не нужно: `PermissionPolicyProvider` собирает её при первом обращении.
+действие. Если он стоит и там, и там, пользователю нужны оба. Несколько прав в одном атрибуте
+значат «хотя бы одно из них». Политику регистрировать не нужно: `PermissionPolicyProvider`
+собирает её при первом обращении.
+
+**Пара прав на пункт меню.** У каждого пункта меню два права: `…Read` — только смотреть,
+`…Write` — ещё и менять. Смотреть пускает любое из двух, поэтому писателю право чтения
+отдельно выдавать не нужно:
+
+```csharp
+[Route("api/securities/deals")]
+[AuthorizePerm(AppPermissions.SecurityDealRead, AppPermissions.SecurityDealWrite)]  // смотреть — любое
+public sealed class SecurityDealController(...) : ControllerCore(...)
+{
+    [HttpPost]
+    [AuthorizePerm(AppPermissions.SecurityDealWrite)]                                // менять — только Write
+    public async Task<IActionResult> CreateAsync(...) => ...
+}
+```
+
+На клиенте пара описана один раз — `SecuritiesAccess` в `access.model.ts`. Пункт меню и маршрут
+берут `viewPermissions(SecuritiesAccess.Deals)`, а кнопки изменения показываются по
+`auth.can(SecuritiesAccess.Deals.write)`: у читателя их нет вовсе, а не «неактивны».
 
 **Где заводится новое право:** константа в `Web/Auth/AppAccess.cs` → в список `AppPermissions.All`
 → такая же константа в `Client/src/app/core/auth/access.model.ts`. Имя должно совпадать с тем,
@@ -303,6 +323,7 @@ this.realtime.onEntity('limit')
 | `ExternalServiceException.cs` | сбой внешнего сервиса: текст для пользователя и код ответа |
 | `IntegrationsServiceCollectionExtensions.cs` | `AddIntegrations()`, `AddSoapService`, `AddRestService` |
 | `Services/B2/` | образец: поиск угод в B2 по SOAP, перенесён из kaznacms |
+| `Services/Securities/` | макет: довідник цінних паперів по SOAP — контракт-заглушка и подделка для отладки |
 
 **Контракт SOAP-операции.** Операция описывается двумя классами в `Services/<Сервис>/Contracts/`,
 по файлу на операцию. Класс запроса реализует `ISoapRequest<Ответ>`, поэтому вызов сам знает тип
@@ -415,6 +436,20 @@ SOAP-операции или «метод путь» для REST.
 
 Новая операция уже подключённого сервиса — только шаги 1 и 3: контракт и метод.
 
+**Подделка для отладки.** На машине разработчика внешних систем обычно нет. Тогда сервису
+можно дать подделку — класс с тем же интерфейсом и выдуманными данными, как
+`Services/Securities/FakeSecuritiesService.cs`, — и включить её именем раздела в списке
+`Integrations:Fake` в `appsettings.Development.json`:
+
+```json
+"Integrations": { "Fake": [ "SecuritiesService" ] }
+```
+
+В `AddIntegrations` это одна ветка: имя в списке — регистрируется подделка, иначе настоящий
+сервис. Вне Development список считается пустым, даже если ключ по ошибке окажется в настройках
+сервера, — так же, как `Auth:Dev`. Подделка обходит и `SoapClient`, и журнал: она проверяет
+экраны, а не связь с сервисом.
+
 Пошаговый пример с кодом — новый сервис со списком и карточкой, новый метод в B2 и то же для
 REST — в [`src/TreasuryPortal.Integrations/README.md`](src/TreasuryPortal.Integrations/README.md).
 
@@ -491,7 +526,10 @@ BanknoteOps и NBC вместе с написанием «Timout» — если 
 обязательны, без них портал не работает:
 
 * `Configuration:ConnectionStrings:PGSQLServer`;
-* `Configuration:ServiceLinks:B2Service:Endpoint`, `User`, `PWD` — для поиска угод в B2.
+* `Configuration:ServiceLinks:B2Service:Endpoint`, `User`, `PWD` — для поиска угод в B2;
+* `Configuration:ServiceLinks:SecuritiesService:Endpoint`, `User`, `PWD` — для довідника цінних
+  паперів. Пока их нет, довідник на сервере отвечает 503 «Не налаштовано адресу сервісу»,
+  а при отладке вместо сервиса работает подделка (раздел 5).
 
 Остальное там записано со значениями по умолчанию. Эти ключи можно не заводить — тогда действует
 `appsettings.json`, — или завести, чтобы менять их в Vault без выпуска. `Actions:getDeals4Treasury`
@@ -546,12 +584,13 @@ src/
       notifications/         всплывающие сообщения
       dialogs/               подтверждение, сообщение; сами диалоги — рядом
       theme/                 переключение светлой и тёмной схемы
-      i18n/                  украинские подписи компонентов Material (пагинатор и т.п.)
+      i18n/                  украинские подписи Material (пагинатор, выбор даты) и ввод дат 31.12.2026
       realtime/              подключение к хабу SignalR и события от сервера
+      dictionaries/          справочники: значения для выпадающих списков и правка через контроллер блока
 
-    layout/                  КАРКАС ПОРТАЛА: верхняя панель, боковое меню, состав меню
+    layout/                  КАРКАС ПОРТАЛА: верхняя панель, боковое меню, состав меню (блоки и пункты)
     shared/                  ПЕРЕИСПОЛЬЗУЕМОЕ, без состояния приложения
-      components/            мелкие компоненты (шапка страницы, пустой список)
+      components/            мелкие компоненты (шапка страницы, пустой список, редактор простого справочника)
       directives/            директивы (ввод только цифр)
       pipes/                 пайпы (дата, сумма, Так/Ні)
       models/                общие типы (режим карточки, колонка таблицы, результат действия)
@@ -560,12 +599,12 @@ src/
 
     features/                РАЗДЕЛЫ. Один раздел — одна папка, внутри всё его.
       dashboard/
-      dictionaries/
-        dictionaries.routes.ts   маршруты раздела
-        data/                    модели и обращения к API этого раздела
+      securities/            блок меню «Цінні папери»: довідник ЦП, угоди, довідники блоку
+        securities.routes.ts     маршруты раздела; у каждой страницы своя пара прав
+        data/                    модели, обращения к API, вкладки справочников блока
         pages/                   страницы раздела
         components/              компоненты, нужные только этому разделу
-        dialogs/                 модальные окна этого раздела
+        dialogs/                 модальные окна этого раздела (нова угода)
 
     pages/                   СЛУЖЕБНЫЕ СТРАНИЦЫ вне каркаса: нет доступа, заборонено, 404
 ```
@@ -598,6 +637,36 @@ src/
 * **Компоненты — `OnPush`**, приложение zoneless, состояние — на сигналах.
 * **Язык интерфейса — украинский**, язык комментариев в коде — русский. Подписи самих компонентов
   Material (пагинатор, выбор даты) по умолчанию английские, их перевод — в `core/i18n/`.
+
+### Меню: блоки и пункты
+
+`layout/nav-items.ts` — дерево из пунктов (`NavLink`) и блоков (`NavGroup`). Блок раскрывается
+по щелчку и показывает свои пункты; блок открытой страницы раскрывается сам, а какие блоки
+раскрыты, запоминается в браузере. В свёрнутом меню остаются одни иконки, и иконка блока
+открывает его пункты выпадающим списком.
+
+Своих прав у блока нет: его видно, если видно хоть один пункт внутри (`visibleNav`, закрыта
+тестами). Блок — это один раздел в `features/`: в `app.routes.ts` его маршрут пускает любого,
+у кого есть право хоть на один пункт, а каждую страницу закрывает его `*.routes.ts` своей парой прав.
+
+### Справочники: общий редактор, вкладки — у блока
+
+Раньше справочники были отдельным пунктом меню: одна страница со списком всех справочников.
+Такой экран растёт в «универсальный справочник подо всё», поэтому его нет. Вместо него:
+
+* **У каждого блока свой пункт «Довідники»** со своей парой прав и своими вкладками. Блок сам
+  перечисляет свои справочники — на клиенте в `data/<блок>-dictionaries.ts`, на сервере в
+  `Names` своего контроллера (`SecurityDictionaryController`). Справочник, нужный двум блокам
+  (валюты), просто перечислен в обоих; данные у него одни.
+* **Вкладку обслуживает общий редактор** `shared/components/dictionary-editor`: список с поиском,
+  «показать неактивные», добавление и правка в окне. Удаления нет — значение деактивируют,
+  и оно пропадает из выпадающих списков, но остаётся в старых документах.
+* **Редактор умеет только простые справочники** — код, название, «діє». Справочнику со своими
+  полями и правилами (эмитенты с ЄДРПОУ и рейтингом) нужна своя сущность и своя вкладка
+  со своим компонентом; расширять редактор под все случаи не надо.
+* **Значения для выпадающих списков** читаются общим `api/dictionaries` (только действующие,
+  право `TPDictionaryRead`) через `core/dictionaries/dictionaries.api.ts`. Правка идёт через
+  контроллер блока, и пускают туда права блока.
 
 ---
 
@@ -633,8 +702,9 @@ ng generate @angular/material:theme-color --primary-color="#2722FF" --secondary-
 
 ## 9. Как добавить сущность
 
-Пример для сущности «Платіжне доручення». Образец, с которого удобно копировать, — справочники:
-`DictionaryRepository` на сервере и раздел `features/dictionaries` на клиенте.
+Пример для сущности «Платіжне доручення». Образец, с которого удобно копировать, — угоди
+з цінними паперами: `SecurityDealRepository` и `SecurityDealController` на сервере, раздел
+`features/securities` (список и окно создания) на клиенте.
 
 **База.** Функции `csen.payment_order_list`, `_item`, `_save`, `_delete` по соглашению
 из `db/README.md`. Права `TPPaymentOrderRead` / `TPPaymentOrderWrite` — в таблицу веб-прав.
@@ -650,18 +720,32 @@ ng generate @angular/material:theme-color --primary-color="#2722FF" --secondary-
 
 **Web (2 правки):**
 
-5. `Auth/AppAccess.cs` — константы прав и их добавление в `AppPermissions.All`.
+5. `Auth/AppAccess.cs` — пара прав `PaymentOrderRead` / `PaymentOrderWrite` и их добавление
+   в `AppPermissions.All`.
 6. `Controllers/PaymentOrderController.cs` — наследник `ControllerCore`, закрыт
-   `[AuthorizePerm(AppPermissions.PaymentOrderRead)]`; ответ отдаётся через
-   `CheckResultForErrors`. Регистрировать контроллер в `Program.cs` не нужно —
+   `[AuthorizePerm(AppPermissions.PaymentOrderRead, AppPermissions.PaymentOrderWrite)]`,
+   изменяющие действия — ещё и `[AuthorizePerm(AppPermissions.PaymentOrderWrite)]` (раздел 2).
+   Ответ отдаётся через `CheckResultForErrors`, тело запроса — типизированная модель с атрибутами
+   проверки, как `SecurityDealDraft`. Регистрировать контроллер в `Program.cs` не нужно —
    `MapControllers` находит его сам.
 
 **Client (4 правки):**
 
-8. `core/auth/access.model.ts` — те же константы прав.
-9. `features/payment-orders/` — `*.routes.ts`, `data/` (модель + `*.api.ts`), `pages/`.
-10. `app.routes.ts` — маршрут раздела с `canMatch: [permissionGuard(...)]` и `loadChildren`.
-11. `layout/nav-items.ts` — пункт меню с теми же правами, что в маршруте.
+7. `core/auth/access.model.ts` — те же константы прав и их пара (`AccessPair`), как `SecuritiesAccess`.
+8. `features/payment-orders/` — `*.routes.ts`, `data/` (модель + `*.api.ts`), `pages/`, `dialogs/`.
+9. `app.routes.ts` — маршрут раздела с `canMatch: [permissionGuard(...viewPermissions(...))]`
+   и `loadChildren`.
+10. `layout/nav-items.ts` — пункт меню (отдельно или внутри блока) с `viewPermissions(...)`,
+    то есть с теми же правами, что в маршруте.
+
+**Справочники нового блока** (например, «Депозити»):
+
+1. Web: копия `SecurityDictionaryController` — свой адрес (`api/deposits/dictionaries/{name}`),
+   своя пара прав, свой список `Names`. Новое имя справочника — в `DbCore/Models/DictionaryNames.cs`.
+2. База: значения нового справочника идут через те же функции `csen.dictionary_*` по имени.
+3. Client: имя — в `Dictionaries` (`core/dictionaries/dictionary.model.ts`), вкладки — в
+   `features/deposits/data/deposit-dictionaries.ts`, страница — копия `security-dictionaries.ts`,
+   маршрут и пункт «Довідники» в блоке меню.
 
 Каркас при этом не меняется.
 
@@ -695,6 +779,7 @@ await notify.ToRoleAsync(AppRoles.Reader,
 | `SpaDevServerLauncher` | `Web/Spa/` | регистрируется, только если задан `Spa:DevServer:Url` |
 | `SpaDevServerOptions` | `Web/Spa/` | секция есть только в `appsettings.Development.json` |
 | `DevAccessOptions` | `Web/Auth/AuthOptions.cs` | `UserDirectory` проверяет окружение явно |
+| `FakeSecuritiesService`, список `Integrations:Fake` | `Integrations/Services/Securities/`, `IntegrationsServiceCollectionExtensions.cs` | `AddIntegrations` включает подделки только в Development |
 | `SpaHosting.UseSpaDevServerProxy`, `ChallengeAnonymous`, `IsWebSocketUpgrade`, `IsClientRequest` | `Web/Spa/SpaHosting.cs` | класс нужен всегда, но прокси включается ключом `Spa:DevServer:Url` |
 | `appsettings.Development.json` | `Web/` | исключён из публикации (`CopyToPublishDirectory=Never`) |
 
@@ -714,8 +799,15 @@ await notify.ToRoleAsync(AppRoles.Reader,
 * **Внешние сервисы в Vault.** Для B2 — `Configuration:ServiceLinks:B2Service:Endpoint`, `User`
   и `PWD`, те же значения, что у kaznacms. Значение `DealSearchMethod` из kaznacms — в
   `Actions:getDeals4Treasury`, если оно отличается от `getDeals4Treasury`. Право `TPDealRead` —
-  в таблицу веб-прав.
-* **Список справочников** на экране «Довідники» пока зашит в компоненте: как появится процедура
-  «перечислить справочники», он придёт с сервера.
+  в таблицу веб-прав. Для довідника ЦП — то же в разделе `SecuritiesService`.
+* **Макет «Цінні папери».** Контракты в нём произвольные, их меняют под настоящий процесс:
+  * SOAP-контракт довідника ЦП — по WSDL настоящего сервиса (`Integrations/Services/Securities/Contracts/`),
+    плюс его `Endpoint`, `User` и `PWD` в Vault;
+  * поля угоди — `SecurityDealDraft` на сервере и `securities.model.ts` на клиенте;
+  * функции `csen.dictionary_*` и `csen.security_deal_*` по контракту из `db/README.md`
+    (разделы 3 и 4). Образцы — в `db/examples/`: на пустой базе разработки макет работает с ними
+    сразу;
+  * права `TPSecurityRead`/`Write`, `TPSecurityDealRead`/`Write`, `TPSecurityDictionaryRead`/`Write`
+    — в таблицу веб-прав.
 * **Таблица веб-прав** портала: имена из `AppPermissions.All` должны быть заведены в базе,
   иначе право не выдаст ни одна группа.

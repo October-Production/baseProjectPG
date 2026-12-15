@@ -120,12 +120,64 @@ html[data-theme='dark'] .brand img {
   width: var(--tp-sidenav-width-collapsed);
 }
 
-mat-nav-list a.active {
+// Кнопки в mat-nav-list Material не сбрасывает (там ждут ссылки) — убираем родную рамку и фон.
+// Правило стоит до .active, чтобы не перебить его подсветку
+button.mat-mdc-list-item {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+mat-nav-list .active {
   background: var(--mat-sys-secondary-container);
   color: var(--mat-sys-on-secondary-container);
 
   mat-icon {
     color: var(--mat-sys-primary);
+  }
+}
+
+// Блок меню: заголовок со стрелкой, пункты под ним с отступом
+.group {
+  &.has-active mat-icon[matListItemIcon] {
+    color: var(--mat-sys-primary);
+  }
+
+  .chevron {
+    display: inline-flex;
+    transition: transform 160ms ease;
+
+    &.open {
+      transform: rotate(180deg);
+    }
+  }
+}
+
+.child {
+  padding-left: 20px;
+
+  // Длинное название пункта переносится, а не обрезается: «Довідник цінних паперів» не должен
+  // стать «Довідник цінних п…»
+  [matListItemTitle] {
+    white-space: normal;
+    line-height: 1.25;
+  }
+}
+
+// Выпадающий список пунктов блока у свёрнутого меню (mat-menu живёт в оверлее, поэтому ::ng-deep)
+::ng-deep .tp-nav-flyout {
+  .flyout-title {
+    padding: 8px 16px 4px;
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-label-medium);
+  }
+
+  .active {
+    background: var(--mat-sys-secondary-container);
   }
 }
 

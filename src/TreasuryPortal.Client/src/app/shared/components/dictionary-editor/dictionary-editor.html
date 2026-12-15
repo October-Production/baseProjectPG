@@ -1,0 +1,101 @@
+<div class="tp-toolbar-row">
+  <mat-form-field class="search">
+    <mat-label>Пошук</mat-label>
+    <input
+      matInput
+      type="search"
+      autocomplete="off"
+      [ngModel]="list.searchText()"
+      (ngModelChange)="list.searchText.set($event)"
+    />
+    <mat-icon matSuffix>search</mat-icon>
+  </mat-form-field>
+
+  <mat-slide-toggle [checked]="showInactive()" (change)="showInactive.set($event.checked)">
+    Показати неактивні{{ inactiveCount() ? ' (' + inactiveCount() + ')' : '' }}
+  </mat-slide-toggle>
+
+  <span class="tp-spacer"></span>
+  <span class="tp-muted">Записів: {{ list.filtered().length }}</span>
+
+  @if (canEdit()) {
+    <button matButton="filled" type="button" (click)="add()">
+      <mat-icon>add</mat-icon>
+      Додати
+    </button>
+  }
+</div>
+
+@if (isLoading()) {
+  <mat-progress-bar mode="indeterminate" />
+}
+
+<div class="tp-table-wrap">
+  <table mat-table matSort class="tp-table" [dataSource]="list.datasource">
+    <ng-container matColumnDef="code">
+      <th mat-header-cell mat-sort-header *matHeaderCellDef>Код</th>
+      <td mat-cell class="tp-mono" *matCellDef="let row">{{ row.code }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="name">
+      <th mat-header-cell mat-sort-header *matHeaderCellDef>Назва</th>
+      <td mat-cell class="tp-wrap" *matCellDef="let row">{{ row.name }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="isActive">
+      <th mat-header-cell mat-sort-header *matHeaderCellDef>Стан</th>
+      <td mat-cell *matCellDef="let row">
+        <span class="state" [class.inactive]="!row.isActive">{{ row.isActive ? 'Діє' : 'Неактивне' }}</span>
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="actions">
+      <th mat-header-cell *matHeaderCellDef></th>
+      <td mat-cell class="actions" *matCellDef="let row">
+        <button
+          matIconButton
+          type="button"
+          matTooltip="Змінити"
+          [disabled]="busyId() === row.id"
+          (click)="edit(row)"
+        >
+          <mat-icon>edit</mat-icon>
+        </button>
+        @if (row.isActive) {
+          <button
+            matIconButton
+            type="button"
+            matTooltip="Деактивувати"
+            [disabled]="busyId() === row.id"
+            (click)="setActive(row, false)"
+          >
+            <mat-icon>block</mat-icon>
+          </button>
+        } @else {
+          <button
+            matIconButton
+            type="button"
+            matTooltip="Повернути в дію"
+            [disabled]="busyId() === row.id"
+            (click)="setActive(row, true)"
+          >
+            <mat-icon>settings_backup_restore</mat-icon>
+          </button>
+        }
+      </td>
+    </ng-container>
+
+    <tr mat-header-row *matHeaderRowDef="columns(); sticky: true"></tr>
+    <tr mat-row [class.inactive-row]="!row.isActive" *matRowDef="let row; columns: columns()"></tr>
+  </table>
+
+  @if (!isLoading() && list.isEmpty()) {
+    @if (hasError()) {
+      <tp-empty-state icon="cloud_off" message="Не вдалося завантажити довідник" />
+    } @else {
+      <tp-empty-state message="У довіднику немає записів" />
+    }
+  }
+</div>
+
+<mat-paginator showFirstLastButtons (page)="list.onPage($event)" />

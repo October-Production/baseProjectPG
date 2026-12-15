@@ -4,7 +4,8 @@ import { MatPaginatorIntl } from '@angular/material/paginator';
  * Подписи пагинатора по-украински: по умолчанию Material отдаёт их по-английски,
  * и под таблицей портала это единственный английский текст на экране.
  *
- * Если понадобятся ещё подписи Material (сортировка, выбор даты) — заводите их здесь же.
+ * Подписи других компонентов Material — рядом, по файлу на компонент (выбор даты —
+ * datepicker-intl.ts), и провайдер в app.config.ts.
  */
 export function ukrainianPaginatorIntl(): MatPaginatorIntl {
   const intl = new MatPaginatorIntl();

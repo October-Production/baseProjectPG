@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 
-import { AppPermissions } from '@core/auth/access.model';
+import { SecuritiesAccess, viewPermissions } from '@core/auth/access.model';
 import { authGuard, permissionGuard } from '@core/auth/auth.guards';
 import { MainLayout } from '@layout/main-layout/main-layout';
 import { StatusPage } from './pages/status-page/status-page';
@@ -15,6 +15,9 @@ const TITLE = 'Treasury Portal';
  *
  * Новый раздел = папка в features/ со своим *.routes.ts + одна строка здесь + пункт в
  * layout/nav-items.ts. Права в обоих местах должны совпадать.
+ *
+ * Блок меню (несколько пунктов под одним заголовком) — это один раздел: здесь он пускает
+ * любого, у кого есть право хоть на один его пункт, а каждую страницу закрывает его *.routes.ts.
  */
 export const routes: Routes = [
   {
@@ -28,10 +31,13 @@ export const routes: Routes = [
         loadChildren: () => import('@features/dashboard/dashboard.routes').then(m => m.DASHBOARD_ROUTES),
       },
       {
-        path: 'dictionaries',
-        canMatch: [permissionGuard(AppPermissions.DictionaryRead)],
-        loadChildren: () =>
-          import('@features/dictionaries/dictionaries.routes').then(m => m.DICTIONARIES_ROUTES),
+        path: 'securities',
+        canMatch: [
+          permissionGuard(
+            ...viewPermissions(SecuritiesAccess.Catalog, SecuritiesAccess.Deals, SecuritiesAccess.Dictionaries),
+          ),
+        ],
+        loadChildren: () => import('@features/securities/securities.routes').then(m => m.SECURITIES_ROUTES),
       },
 
       // Пример раздела сущности:

@@ -1,7 +1,13 @@
 # Что портал ожидает от базы (PostgreSQL)
 
-Скриптов здесь нет намеренно: объекты создаёт сторона базы. Это описание контракта — что именно
+Миграций здесь нет намеренно: объекты создаёт сторона базы. Это описание контракта — что именно
 вызывает приложение и в каком виде ждёт ответ.
+
+В `examples/` — образцы функций для макета «Цінні папери» (справочники и угоди). На пустой базе
+разработки макет работает с ними сразу, на настоящей функции пишут под свои таблицы. Скрипты
+ничего не заменяют: объекты создаются без `OR REPLACE` и в одной транзакции, и если такой объект
+уже есть, скрипт остановится, не создав ничего. Запускать по порядку: `dictionaries.sql`,
+потом `security-deals.sql`.
 
 Соглашение то же, что в BanknoteOps: все функции лежат в схеме `csen`, принимают параметры
 `jsonb` и возвращают **одно значение json** — не набор строк. Поэтому в слое данных нет ни XML,
@@ -62,19 +68,36 @@
 Имена ролей и прав портала — в `src/TreasuryPortal.Web/Auth/AppAccess.cs`:
 
 - роли: `TPReader`, `TPWriter`, `TPAdmin`;
-- права: `TPDictionaryRead`, `TPAuditRead` (список растёт вместе с сущностями).
+- права: `TPDictionaryRead`, `TPAuditRead`, `TPDealRead` и пары блока «Цінні папери» —
+  `TPSecurityRead` / `TPSecurityWrite`, `TPSecurityDealRead` / `TPSecurityDealWrite`,
+  `TPSecurityDictionaryRead` / `TPSecurityDictionaryWrite` (список растёт вместе с сущностями).
+
+У каждого пункта меню пара прав: `…Read` — смотреть, `…Write` — ещё и менять. Смотреть портал
+пускает с любым из двух, так что писателю право чтения отдельно выдавать не нужно.
 
 ## 3. Справочники
 
-| Функция | Параметры | Возвращает |
+Простые справочники — код, название, признак «действует» — читаются и правятся по имени.
+Имена — в `DbCore/Models/DictionaryNames.cs`: `currency`, `securityType`, `securityDealType`,
+`counterparty`. Удаления нет: значение деактивируют, и оно пропадает из выпадающих списков,
+но остаётся в документах, которые на него ссылаются.
+
+| Функция | `request` | Возвращает |
 |---|---|---|
-| `csen.dictionary_list(user_data, request)` | `jsonb, jsonb` | массив записей |
-| `csen.dictionary_lists(user_data, request)` | `jsonb, jsonb` | объект, где ключ — имя справочника |
+| `csen.dictionary_list(user_data, request)` | `{"name": "currency"}` — только действующие; `{"name": "currency", "includeInactive": true}` — все | массив записей |
+| `csen.dictionary_lists(user_data, request)` | `{"names": ["currency", "counterparty"]}` — только действующие | объект, где ключ — имя справочника |
+| `csen.dictionary_save(user_data, request)` | `{"name": "currency", "item": {"id": null, "code": "PLN", "name": "Злотий", "version": null}}` | `{"res": {"result": 1, "id": 42}}` |
+| `csen.dictionary_set_active(user_data, request)` | `{"name": "currency", "id": 42, "isActive": false}` | `{"res": {"result": 1, "id": 42}}` |
 
-`request` для первой — `{"name": "currency"}`, для второй — `{"names": ["currency", "status"]}`.
+Поля записи: `id`, `code`, `name`, `isActive`, `version`. Лишние поля просто попадут в ответ как есть.
 
-Ожидаемые поля записи: `elementID`, `code`, `name`, `shortName`, `dateFrom`, `dateTo`.
-Лишние поля просто попадут в ответ как есть.
+`dictionary_save` без `id` добавляет значение, с `id` — меняет название; код у существующего
+значения не меняется. Повтор кода и устаревшая `version` — `RAISE EXCEPTION` с текстом в `hint`
+(разделы 5 и 6): «Код «PLN» вже є в довіднику», «Запис змінено іншим користувачем, оновіть
+сторінку».
+
+Какой справочник в каком блоке меню, решает приложение (контроллер блока), а не база: в функции
+приходит только имя.
 
 ## 4. Сущности
 
@@ -91,9 +114,33 @@
 функцию**: по нему функция решает, что человеку видно и что ему можно, — проверка прав на стороне
 приложения его не заменяет.
 
+### Угоди з цінними паперами (`security_deal`)
+
+| Функция | `request` | Возвращает |
+|---|---|---|
+| `csen.security_deal_list(user_data, request)` | `{}` — сколько и за какой период, решает функция | массив угод |
+| `csen.security_deal_save(user_data, request)` | новая угода, поля ниже | `{"res": {"result": 1, "id": 7, "number": "2026/00007"}}` |
+
+Запрос `security_deal_save` — модель `SecurityDealDraft` из приложения, поля в camelCase, даты
+`yyyy-MM-dd`: `dealType`, `isin`, `securityName`, `dealDate`, `settlementDate`, `quantity`,
+`price`, `currency`, `counterparty`, `comment`. Приложение уже проверило заполненность, формат
+ISIN и даты, но коды из справочников и всё остальное проверяет функция. Сумму считает и хранит
+она же.
+
+Запись списка: `id`, `number`, `dealDate`, `settlementDate`, `dealType`, `dealTypeName`, `isin`,
+`securityName`, `quantity`, `price`, `amount`, `currency`, `counterparty`, `counterpartyName`,
+`status`, `comment`, `createdBy`. Названия справочных значений (`dealTypeName`,
+`counterpartyName`) функция кладёт рядом с кодами, чтобы список не собирал их сам.
+
+Справочник самих бумаг живёт в другой системе, поэтому угода хранит ISIN и название бумаги
+у себя. Чтобы новую угоду сразу увидели все, у кого открыт список, `security_deal_save` вызывает
+`pg_notify` с `"entity": "security_deal"` (раздел 7) — экран списка на это событие подписан.
+
 ## 5. Соглашение об ответе и ошибках
 
-Нормальный ответ — просто данные: массив для списка, объект для карточки.
+Нормальный ответ — просто данные: массив для списка, объект для карточки. Функции записи
+отвечают `{"res": {"result": 1, ...}}` — рядом с `result` то, что нужно экрану после сохранения:
+`id`, номер документа.
 
 Ошибки приходят в том же документе массивом `errors`:
 

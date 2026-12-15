@@ -17,9 +17,18 @@ export const AppRoles = {
 export type AppRole = (typeof AppRoles)[keyof typeof AppRoles];
 
 export const AppPermissions = {
+  /** Действующие значения справочников для выпадающих списков — нужно любой карточке. */
   DictionaryRead: 'TPDictionaryRead',
   AuditRead: 'TPAuditRead',
   DealRead: 'TPDealRead',
+
+  // Блок «Цінні папери»: по паре прав на каждый пункт меню
+  SecurityRead: 'TPSecurityRead',
+  SecurityWrite: 'TPSecurityWrite',
+  SecurityDealRead: 'TPSecurityDealRead',
+  SecurityDealWrite: 'TPSecurityDealWrite',
+  SecurityDictionaryRead: 'TPSecurityDictionaryRead',
+  SecurityDictionaryWrite: 'TPSecurityDictionaryWrite',
 
   // Пример для сущности:
   // PaymentOrderRead: 'TPPaymentOrderRead',
@@ -27,6 +36,32 @@ export const AppPermissions = {
 } as const;
 
 export type AppPermission = (typeof AppPermissions)[keyof typeof AppPermissions];
+
+/**
+ * Пара прав одного пункта меню: read — смотреть, write — ещё и менять. Смотреть пускает любое
+ * из двух: писатель видит то же, что читатель, даже если права чтения ему отдельно не выдали.
+ * Так же решает сервер: [AuthorizePerm(Read, Write)] на контроллере, [AuthorizePerm(Write)]
+ * на изменяющем действии.
+ */
+export interface AccessPair {
+  readonly read: AppPermission;
+  readonly write: AppPermission;
+}
+
+/** Права, с которыми видно пункт или пускает маршрут: любое из пар. */
+export function viewPermissions(...pairs: AccessPair[]): AppPermission[] {
+  return pairs.flatMap(pair => [pair.read, pair.write]);
+}
+
+/** Пункты блока «Цінні папери». */
+export const SecuritiesAccess = {
+  Catalog: { read: AppPermissions.SecurityRead, write: AppPermissions.SecurityWrite },
+  Deals: { read: AppPermissions.SecurityDealRead, write: AppPermissions.SecurityDealWrite },
+  Dictionaries: {
+    read: AppPermissions.SecurityDictionaryRead,
+    write: AppPermissions.SecurityDictionaryWrite,
+  },
+} as const satisfies Record<string, AccessPair>;
 
 /** Ответ GET api/auth/me. */
 export interface CurrentUser {

@@ -189,6 +189,24 @@ internal sealed class PaymentsService(SoapClient soap) : IPaymentsService
 services.AddSoapService<IPaymentsService, PaymentsService>(configuration, PaymentsService.Name);
 ```
 
+Если на машине разработчика этого сервиса нет, ему можно дать подделку с выдуманными данными —
+класс `FakePaymentsService : IPaymentsService` и ветку в той же регистрации, как у
+`SecuritiesService`:
+
+```csharp
+if (fakes.Contains(PaymentsService.Name))
+{
+    services.TryAddSingleton<IPaymentsService, FakePaymentsService>();
+}
+else
+{
+    services.AddSoapService<IPaymentsService, PaymentsService>(configuration, PaymentsService.Name);
+}
+```
+
+Включается она именем раздела в `Integrations:Fake` в `appsettings.Development.json` и только
+в Development.
+
 ### Шаг 6. Настройки
 
 - **Секреты — в Vault:** `Configuration:ServiceLinks:PaymentsService:Endpoint`, `User`, `PWD`.
@@ -204,8 +222,10 @@ services.AddSoapService<IPaymentsService, PaymentsService>(configuration, Paymen
 ### Шаг 7. Право
 
 - Константа `PaymentRead = "TPPaymentRead"` в `AppPermissions` (`Web/Auth/AppAccess.cs`) и в списке `All`.
-- Та же константа в клиенте (`core/auth/access.model.ts`).
-- Право выдаётся в базе.
+  Пункт меню живёт по правилу пары прав (`…Read` / `…Write`, ARCHITECTURE.md, раздел 2), поэтому
+  заводите и `PaymentWrite`, даже если сервис пока только читается, — как `SecurityWrite`.
+- Те же константы в клиенте (`core/auth/access.model.ts`).
+- Права выдаются в базе.
 
 ### Шаг 8. Контроллер
 

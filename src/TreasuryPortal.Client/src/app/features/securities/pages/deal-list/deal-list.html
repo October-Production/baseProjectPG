@@ -1,0 +1,112 @@
+<div class="tp-page">
+  <tp-page-header title="Угоди з цінними паперами">
+    @if (canCreate()) {
+      <button matButton="filled" type="button" (click)="create()">
+        <mat-icon>add</mat-icon>
+        Нова угода
+      </button>
+    }
+  </tp-page-header>
+
+  <div class="tp-toolbar-row">
+    <mat-form-field class="search">
+      <mat-label>Пошук за номером, ISIN, папером, контрагентом</mat-label>
+      <input
+        matInput
+        type="search"
+        autocomplete="off"
+        [ngModel]="list.searchText()"
+        (ngModelChange)="list.searchText.set($event)"
+      />
+      <mat-icon matSuffix>search</mat-icon>
+    </mat-form-field>
+
+    <span class="tp-spacer"></span>
+    <span class="tp-muted">Записів: {{ list.filtered().length }}</span>
+  </div>
+
+  @if (isLoading()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  <div class="tp-table-wrap">
+    <table mat-table matSort matSortActive="dealDate" matSortDirection="desc" class="tp-table" [dataSource]="list.datasource">
+      <ng-container matColumnDef="number">
+        <th mat-header-cell mat-sort-header *matHeaderCellDef>№</th>
+        <td mat-cell *matCellDef="let row">{{ row.number }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="dealDate">
+        <th mat-header-cell mat-sort-header *matHeaderCellDef>Дата угоди</th>
+        <td mat-cell *matCellDef="let row">{{ row.dealDate | appDate }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="dealType">
+        <th mat-header-cell mat-sort-header="dealTypeName" *matHeaderCellDef>Тип</th>
+        <td mat-cell *matCellDef="let row">{{ row.dealTypeName || row.dealType }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="security">
+        <th mat-header-cell mat-sort-header="isin" *matHeaderCellDef>Цінний папір</th>
+        <td mat-cell class="tp-wrap security" *matCellDef="let row">
+          <div class="tp-mono">{{ row.isin }}</div>
+          @if (row.securityName) {
+            <div class="tp-muted">{{ row.securityName }}</div>
+          }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="quantity">
+        <th mat-header-cell mat-sort-header class="tp-num" *matHeaderCellDef>Кількість</th>
+        <td mat-cell class="tp-num" *matCellDef="let row">{{ row.quantity | amount: 0 }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="price">
+        <th mat-header-cell mat-sort-header class="tp-num" *matHeaderCellDef>Ціна</th>
+        <td mat-cell class="tp-num" *matCellDef="let row">{{ row.price | amount: 4 }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="amount">
+        <th mat-header-cell mat-sort-header class="tp-num" *matHeaderCellDef>Сума</th>
+        <td mat-cell class="tp-num tp-amount" *matCellDef="let row">{{ row.amount | amount }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="currency">
+        <th mat-header-cell mat-sort-header *matHeaderCellDef>Валюта</th>
+        <td mat-cell *matCellDef="let row">{{ row.currency }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="counterparty">
+        <th mat-header-cell mat-sort-header="counterpartyName" *matHeaderCellDef>Контрагент</th>
+        <td mat-cell class="tp-wrap" *matCellDef="let row">{{ row.counterpartyName || row.counterparty }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="settlementDate">
+        <th mat-header-cell mat-sort-header *matHeaderCellDef>Розрахунки</th>
+        <td mat-cell *matCellDef="let row">{{ row.settlementDate | appDate }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="status">
+        <th mat-header-cell mat-sort-header *matHeaderCellDef>Статус</th>
+        <td mat-cell *matCellDef="let row">{{ row.status || '—' }}</td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="columns; sticky: true"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns" [attr.title]="row.comment || null"></tr>
+    </table>
+
+    @if (!isLoading() && list.isEmpty()) {
+      @if (hasError()) {
+        <tp-empty-state icon="cloud_off" message="Не вдалося завантажити угоди" />
+      } @else {
+        <tp-empty-state message="Угод ще немає">
+          @if (canCreate()) {
+            <button matButton type="button" (click)="create()">Створити першу угоду</button>
+          }
+        </tp-empty-state>
+      }
+    }
+  </div>
+
+  <mat-paginator showFirstLastButtons (page)="list.onPage($event)" />
+</div>

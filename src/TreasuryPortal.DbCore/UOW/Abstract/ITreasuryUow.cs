@@ -13,10 +13,13 @@ public interface ITreasuryUow
     /// <summary>Веб-роли и права пользователя.</summary>
     IAuthorizationRepository Authorization { get; }
 
-    /// <summary>Справочники: валюты, типы операций, статусы.</summary>
+    /// <summary>Простые справочники: валюты, типы бумаг, контрагенты.</summary>
     IDictionaryRepository Dictionaries { get; }
 
-    // Дальше — сущности портала, по одному свойству на каждую:
+    // Дальше — сущности портала, по одному свойству на каждую
+
+    /// <summary>Угоди з цінними паперами.</summary>
+    ISecurityDealRepository SecurityDeals { get; }
+
     // IPaymentOrderRepository PaymentOrders { get; }
-    // ILimitRepository Limits { get; }
 }

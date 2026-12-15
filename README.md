@@ -13,7 +13,7 @@ src/TreasuryPortal.DbCore/         репозитории, UOW, системны
 src/TreasuryPortal.Integrations/   внешние сервисы: клиенты SOAP и REST
 src/TreasuryPortal.Client/         Angular 22 + Angular Material (тема Sense Bank)
 deploy/                            создание сайта IIS с Windows-аутентификацией
-db/                                что должно быть в базе
+db/                                что должно быть в базе, и образцы функций макета
 ```
 
 ## Запуск локально
@@ -62,6 +62,11 @@ dotnet run --project src/TreasuryPortal.Web --launch-profile https
   ]
 }
 ```
+
+**Макет «Цінні папери».** Довідник ЦП приходит из другой системы — при отладке вместо неё отвечает
+подделка с выдуманными данными (`Integrations:Fake` в `appsettings.Development.json`). Угоди
+и довідники блока читают базу: на пустой базе разработки запустите образцы функций из
+`db/examples/` — сначала `dictionaries.sql`, потом `security-deals.sql`.
 
 Тесты клиента: `cd src/TreasuryPortal.Client && npm test`.
 

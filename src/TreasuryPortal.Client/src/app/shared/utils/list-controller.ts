@@ -19,6 +19,20 @@ export interface ListState {
 }
 
 /**
+ * Состояние, которое живёт, пока жив компонент. Для списков без карточек — например, справочник,
+ * который правится в окне: уходить с него и возвращаться незачем, запоминать нечего.
+ */
+export function createListState(pageSize = 25): ListState {
+  return {
+    searchText: signal(''),
+    sortActive: '',
+    sortDirection: '',
+    pageSize,
+    selected: new SelectionModel<string>(true),
+  };
+}
+
+/**
  * Хранит состояние списков по имени. Казначей за день десятки раз ходит «список → карточка →
  * список», и каждый раз заново набирать фильтр он не должен.
  */
@@ -29,13 +43,7 @@ export class ListStateService {
   get(name: string, pageSize = 25): ListState {
     let state = this.states.get(name);
     if (!state) {
-      state = {
-        searchText: signal(''),
-        sortActive: '',
-        sortDirection: '',
-        pageSize,
-        selected: new SelectionModel<string>(true),
-      };
+      state = createListState(pageSize);
       this.states.set(name, state);
     }
     return state;
