@@ -1,7 +1,9 @@
+using System.Buffers;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using TreasuryPortal.DbCore.Models.Abstract;
 using TreasuryPortal.DbCore.UOW.Abstract;
+using TreasuryPortal.DbCore.Utils;
 using TreasuryPortal.Web.Auth;
 using TreasuryPortal.Web.Configuration.Abstract;
 
@@ -57,6 +59,43 @@ public abstract class ControllerCore(ITreasuryUow uow, ISettingsHolder settings,
         }
 
         return Content(payload.GetRawText(), "application/json", System.Text.Encoding.UTF8);
+    }
+
+    /// <summary>
+    /// Несколько ответов функций одним объектом — так экран получает все свои выпадающие списки
+    /// одним запросом: { "dealTypes": [...], "currencies": [...] }. Если хоть одна функция
+    /// ответила одними ошибками, наружу уходит её ошибка — так же, как у <see cref="CheckResultForErrors"/>.
+    /// </summary>
+    private protected IActionResult CheckResultsForErrors(params (string Name, JsonElement Payload)[] parts)
+    {
+        foreach (var (_, payload) in parts)
+        {
+            if (IsErrorsOnly(payload, out var message))
+            {
+                return Problem(detail: message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        }
+
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Encoder = Helper.SerializerOptions.Encoder }))
+        {
+            writer.WriteStartObject();
+            foreach (var (name, payload) in parts)
+            {
+                writer.WritePropertyName(name);
+                if (payload.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
+                {
+                    writer.WriteNullValue();
+                }
+                else
+                {
+                    payload.WriteTo(writer);
+                }
+            }
+            writer.WriteEndObject();
+        }
+
+        return Content(System.Text.Encoding.UTF8.GetString(buffer.WrittenSpan), "application/json", System.Text.Encoding.UTF8);
     }
 
     private static bool IsErrorsOnly(JsonElement payload, out string message)

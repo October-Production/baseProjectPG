@@ -4,8 +4,8 @@
 -- Не миграция: так функции проходят контракт портала на пустой базе разработки. Ничего не
 -- заменяет — без OR REPLACE и в одной транзакции; если объект уже есть, не создаст ничего.
 --
--- Названия типа угоды и контрагента берутся из csen.dictionary_item (dictionaries.sql):
--- запускайте его первым или поменяйте join'ы под свои справочники.
+-- Типы угод, контрагенты и валюты — из таблиц своих справочников (security-dictionaries.sql):
+-- запускайте его первым или поменяйте join'ы и проверки под свои таблицы.
 -- Проверки прав по user_data здесь нет — добавьте её (db/README.md, раздел 4).
 -- =============================================================================================
 
@@ -60,8 +60,8 @@ as $$
                d.comment,
                d.created_by      as "createdBy"
           from csen.security_deal d
-          left join csen.dictionary_item dt on dt.dictionary = 'securityDealType' and dt.code = d.deal_type
-          left join csen.dictionary_item cp on cp.dictionary = 'counterparty' and cp.code = d.counterparty
+          left join csen.security_deal_type dt on dt.code = d.deal_type
+          left join csen.counterparty cp on cp.code = d.counterparty
          order by d.deal_date desc, d.id desc
          limit 1000
     ) t;
@@ -79,18 +79,15 @@ declare
 begin
     -- Справочные значения — только действующие. Портал выбирает их из списков, но база
     -- проверяет сама: запрос мог прийти не из портала
-    if not exists (select 1 from csen.dictionary_item
-                    where dictionary = 'securityDealType' and code = request->>'dealType' and is_active) then
+    if not exists (select 1 from csen.security_deal_type where code = request->>'dealType' and is_active) then
         raise exception 'security_deal_save: deal type' using hint = 'Тип угоди не знайдено серед діючих';
     end if;
 
-    if not exists (select 1 from csen.dictionary_item
-                    where dictionary = 'counterparty' and code = request->>'counterparty' and is_active) then
+    if not exists (select 1 from csen.counterparty where code = request->>'counterparty' and is_active) then
         raise exception 'security_deal_save: counterparty' using hint = 'Контрагента не знайдено серед діючих';
     end if;
 
-    if not exists (select 1 from csen.dictionary_item
-                    where dictionary = 'currency' and code = request->>'currency' and is_active) then
+    if not exists (select 1 from csen.currency where code = request->>'currency' and is_active) then
         raise exception 'security_deal_save: currency' using hint = 'Валюту не знайдено серед діючих';
     end if;
 

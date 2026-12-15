@@ -33,13 +33,6 @@ public static class AppRoles
 /// </summary>
 public static class AppPermissions
 {
-    /// <summary>
-    /// Действующие значения справочников для выпадающих списков (GET api/dictionaries): нужно
-    /// любому экрану, где есть выбор из справочника. Правка справочников — правами блока,
-    /// в котором они лежат, например <see cref="SecurityDictionaryWrite"/>.
-    /// </summary>
-    public const string DictionaryRead = "TPDictionaryRead";
-
     /// <summary>Просмотр журнала операций портала.</summary>
     public const string AuditRead = "TPAuditRead";
 
@@ -63,7 +56,10 @@ public static class AppPermissions
     /// <summary>Угоди з цінними паперами: создание.</summary>
     public const string SecurityDealWrite = "TPSecurityDealWrite";
 
-    /// <summary>Довідники блоку «Цінні папери»: просмотр всех значений, включая неактивные.</summary>
+    /// <summary>
+    /// Довідники блоку «Цінні папери»: просмотр всех значений, включая неактивные. Выпадающие
+    /// списки на экранах блока сюда не относятся: их отдаёт контроллер экрана под своими правами.
+    /// </summary>
     public const string SecurityDictionaryRead = "TPSecurityDictionaryRead";
 
     /// <summary>Довідники блоку «Цінні папери»: добавление, правка, деактивация.</summary>
@@ -76,7 +72,6 @@ public static class AppPermissions
     /// <summary>Права, которые спрашиваются у базы при входе.</summary>
     public static readonly IReadOnlyList<string> All =
     [
-        DictionaryRead,
         AuditRead,
         DealRead,
         SecurityRead,
@@ -110,7 +105,7 @@ public static class AppPolicies
     /// собирает <see cref="PermissionPolicyProvider"/> при первом обращении.
     ///
     /// В контроллерах имя политики подставляет <see cref="AuthorizePermAttribute"/>:
-    /// [AuthorizePerm(AppPermissions.DictionaryRead)]. Напрямую метод нужен там, где атрибут
+    /// [AuthorizePerm(AppPermissions.SecurityRead)]. Напрямую метод нужен там, где атрибут
     /// не поставить: .RequireAuthorization(AppPolicies.Permission(...)) у хаба или
     /// минимального эндпоинта.
     /// </summary>

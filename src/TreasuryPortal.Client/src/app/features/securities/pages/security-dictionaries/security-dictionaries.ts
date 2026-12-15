@@ -10,8 +10,9 @@ import { SECURITY_DICTIONARIES_PATH, SECURITY_DICTIONARY_TABS } from '../../data
 
 /**
  * Довідники блоку «Цінні папери»: по вкладке на справочник. Вкладки перечислены в
- * security-dictionaries.ts, а каждую обслуживает общий редактор простого справочника.
- * Другой блок заводит такую же страницу со своим списком и своими правами.
+ * security-dictionaries.ts, у каждого справочника своя таблица и свой адрес, а вкладку
+ * обслуживает общий редактор простого справочника. Другой блок заводит такую же страницу
+ * со своими вкладками и своими правами.
  *
  * Открытая вкладка — в адресе (?tab=currency): ссылкой можно поделиться, «назад» возвращает
  * на ту же вкладку. Содержимое вкладки создаётся при открытии, поэтому справочник грузится,
@@ -35,10 +36,15 @@ import { SECURITY_DICTIONARIES_PATH, SECURITY_DICTIONARY_TABS } from '../../data
         [selectedIndex]="selectedIndex()"
         (selectedIndexChange)="select($event)"
       >
-        @for (item of tabs; track item.name) {
+        @for (item of tabs; track item.key) {
           <mat-tab [label]="item.title">
             <ng-template matTabContent>
-              <tp-dictionary-editor class="editor" [blockPath]="path" [tab]="item" [canEdit]="canEdit()" />
+              <tp-dictionary-editor
+                class="editor"
+                [apiPath]="path + '/' + item.key"
+                [itemTitle]="item.itemTitle"
+                [canEdit]="canEdit()"
+              />
             </ng-template>
           </mat-tab>
         }
@@ -64,7 +70,7 @@ export class SecurityDictionaries {
   protected readonly selectedIndex = computed(() =>
     Math.max(
       0,
-      this.tabs.findIndex(item => item.name === this.tab()),
+      this.tabs.findIndex(item => item.key === this.tab()),
     ),
   );
 
@@ -72,7 +78,7 @@ export class SecurityDictionaries {
 
   protected select(index: number): void {
     void this.router.navigate([], {
-      queryParams: { tab: this.tabs[index]?.name },
+      queryParams: { tab: this.tabs[index]?.key },
       replaceUrl: true,
     });
   }

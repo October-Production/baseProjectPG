@@ -1,61 +1,37 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
 import { apiUrl } from '@core/api/api';
 import { ActionResponse } from '@shared/models/action-result.model';
-import { DictionaryItem, DictionaryItemDraft, DictionaryName } from './dictionary.model';
+import { DictionaryItem, DictionaryItemDraft } from './dictionary.model';
 
 /**
- * Справочники: действующие значения для выпадающих списков и правка справочников блока.
+ * Правка простых справочников. Первым аргументом — адрес справочника в контроллере его блока,
+ * например 'securities/dictionaries/deal-types': у каждого справочника своя таблица и свой
+ * адрес, а пускают к нему права блока.
  *
- * Чтение для выпадающих списков общее для всего портала (api/dictionaries, право
- * TPDictionaryRead). Правка идёт через контроллер блока — его адрес передаётся первым
- * аргументом (blockPath, например 'securities/dictionaries'), и пускают туда права блока.
- *
- * Сервис в core/, а не в разделе: справочники нужны карточкам всех разделов.
+ * Выпадающие списки отсюда не читаются: их отдаёт контроллер экрана, которому они нужны,
+ * под своими правами (например, api/securities/deals/lookups).
  */
 @Injectable({ providedIn: 'root' })
 export class DictionariesApi {
   private readonly http = inject(HttpClient);
 
-  /** Действующие значения одного справочника. Функция отдаёт массив — его и возвращаем. */
-  getActive(name: DictionaryName): Observable<DictionaryItem[]> {
-    return this.http
-      .get<DictionaryItem[] | null>(apiUrl(`dictionaries/${encodeURIComponent(name)}`))
-      .pipe(map(asList));
-  }
-
-  /** Несколько справочников одним запросом — карточке их нужно сразу несколько. */
-  getActiveMany(names: readonly DictionaryName[]): Observable<Partial<Record<DictionaryName, DictionaryItem[]>>> {
-    let params = new HttpParams();
-    for (const name of names) {
-      params = params.append('names', name);
-    }
-
-    return this.http
-      .get<Partial<Record<DictionaryName, DictionaryItem[]>> | null>(apiUrl('dictionaries'), { params })
-      .pipe(map(response => response ?? {}));
-  }
-
   /** Все значения вместе с неактивными — для экрана правки. */
-  getAll(blockPath: string, name: DictionaryName): Observable<DictionaryItem[]> {
-    return this.http.get<DictionaryItem[] | null>(apiUrl(itemsUrl(blockPath, name))).pipe(map(asList));
+  getAll(apiPath: string): Observable<DictionaryItem[]> {
+    return this.http.get<DictionaryItem[] | null>(apiUrl(apiPath)).pipe(map(asList));
   }
 
-  save(blockPath: string, name: DictionaryName, item: DictionaryItemDraft): Observable<ActionResponse> {
-    return this.http.post<ActionResponse>(apiUrl(itemsUrl(blockPath, name)), item);
+  save(apiPath: string, item: DictionaryItemDraft): Observable<ActionResponse> {
+    return this.http.post<ActionResponse>(apiUrl(apiPath), item);
   }
 
   /** Удаления у справочников нет: значение деактивируют, и оно пропадает из выпадающих списков. */
-  setActive(blockPath: string, name: DictionaryName, id: number, isActive: boolean): Observable<ActionResponse> {
+  setActive(apiPath: string, id: number, isActive: boolean): Observable<ActionResponse> {
     const action = isActive ? 'activate' : 'deactivate';
-    return this.http.post<ActionResponse>(apiUrl(`${itemsUrl(blockPath, name)}/${id}/${action}`), {});
+    return this.http.post<ActionResponse>(apiUrl(`${apiPath}/${id}/${action}`), {});
   }
-}
-
-function itemsUrl(blockPath: string, name: DictionaryName): string {
-  return `${blockPath}/${encodeURIComponent(name)}`;
 }
 
 /** 204 без тела — пустой справочник. */

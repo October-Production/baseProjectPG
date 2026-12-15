@@ -4,7 +4,7 @@ import { Observable, map } from 'rxjs';
 
 import { apiUrl } from '@core/api/api';
 import { ActionResponse } from '@shared/models/action-result.model';
-import { Security, SecurityCard, SecurityDeal, SecurityDealDraft } from './securities.model';
+import { Security, SecurityCard, SecurityDeal, SecurityDealDraft, SecurityDealLookups } from './securities.model';
 
 /** Обращения раздела «Цінні папери» к API. Компоненты не знают ни адресов, ни формы ответа. */
 @Injectable({ providedIn: 'root' })
@@ -27,6 +27,11 @@ export class SecuritiesApi {
   /** Бумаги для выбора в новой угоде — под правом записи угод, а не довідника ЦП. */
   getDealSecurities(): Observable<Security[]> {
     return this.http.get<Security[] | null>(apiUrl('securities/deals/securities')).pipe(map(asList));
+  }
+
+  /** Выпадающие списки окна новой угоды одним запросом — тоже под правом записи угод. */
+  getDealLookups(): Observable<SecurityDealLookups> {
+    return this.http.get<SecurityDealLookups>(apiUrl('securities/deals/lookups'));
   }
 
   createDeal(draft: SecurityDealDraft): Observable<ActionResponse> {

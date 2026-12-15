@@ -13,7 +13,7 @@ const user: CurrentUser = {
   fullName: 'Тестовий Казначей',
   authenticationType: 'NTLM',
   roles: ['TPReader'],
-  permissions: ['TPDictionaryRead'],
+  permissions: ['TPSecurityRead'],
   devAccess: false,
 };
 
@@ -102,13 +102,13 @@ describe('ntlmGateInterceptor', () => {
   it('не повторяет 400, который пришёл из конвейера приложения', () => {
     warmUp();
     let status = 0;
-    http.get('api/dictionaries/currency').subscribe({
+    http.get('api/securities/deals').subscribe({
       error: (e: HttpErrorResponse) => (status = e.status),
     });
 
     // ProblemDetails: ошибка процедуры, а не сбой handshake — ни перепрогрева, ни повтора
     backend
-      .expectOne('api/dictionaries/currency')
+      .expectOne('api/securities/deals')
       .flush({ title: 'Помилка процедури', status: 400 }, badRequest);
 
     expect(status).toBe(400);

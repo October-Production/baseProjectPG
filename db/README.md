@@ -6,7 +6,7 @@
 В `examples/` — образцы функций для макета «Цінні папери» (справочники и угоди). На пустой базе
 разработки макет работает с ними сразу, на настоящей функции пишут под свои таблицы. Скрипты
 ничего не заменяют: объекты создаются без `OR REPLACE` и в одной транзакции, и если такой объект
-уже есть, скрипт остановится, не создав ничего. Запускать по порядку: `dictionaries.sql`,
+уже есть, скрипт остановится, не создав ничего. Запускать по порядку: `security-dictionaries.sql`,
 потом `security-deals.sql`.
 
 Соглашение то же, что в BanknoteOps: все функции лежат в схеме `csen`, принимают параметры
@@ -25,8 +25,8 @@
 | `csen.log_event(entity, op, json, "user", err)` | `text, text, jsonb, text, boolean` | `bigint` — идентификатор строки журнала |
 | `csen.log_event_end(id, json, err)` | `bigint, jsonb, boolean` | — |
 
-- `entity` — сущность или процесс (`dictionary`, `payment_order`, `role`, `permission`);
-- `op` — что делали (`list`, `item`, `save`, `delete`);
+- `entity` — сущность, справочник или процесс (`security_deal`, `currency`, `role`, `permission`);
+- `op` — что делали (`list`, `item`, `save`, `delete`, у справочников ещё `activate` и `deactivate`);
 - `json` при начале операции — тело запроса как есть;
 - `json` при завершении — `{"root": <тело запроса>}`, а если операция упала, рядом добавляется
   ключ `"error"` с текстом ошибки;
@@ -68,7 +68,7 @@
 Имена ролей и прав портала — в `src/TreasuryPortal.Web/Auth/AppAccess.cs`:
 
 - роли: `TPReader`, `TPWriter`, `TPAdmin`;
-- права: `TPDictionaryRead`, `TPAuditRead`, `TPDealRead` и пары блока «Цінні папери» —
+- права: `TPAuditRead`, `TPDealRead` и пары блока «Цінні папери» —
   `TPSecurityRead` / `TPSecurityWrite`, `TPSecurityDealRead` / `TPSecurityDealWrite`,
   `TPSecurityDictionaryRead` / `TPSecurityDictionaryWrite` (список растёт вместе с сущностями).
 
@@ -77,27 +77,37 @@
 
 ## 3. Справочники
 
-Простые справочники — код, название, признак «действует» — читаются и правятся по имени.
-Имена — в `DbCore/Models/DictionaryNames.cs`: `currency`, `securityType`, `securityDealType`,
-`counterparty`. Удаления нет: значение деактивируют, и оно пропадает из выпадающих списков,
-но остаётся в документах, которые на него ссылаются.
+Каждый справочник живёт в **своей таблице со своими функциями**. Общего списка справочников
+и доступа к справочнику по имени нет. Справочник можно переиспользовать в другой части портала —
+она возьмёт те же таблицу и функции, — но сейчас справочники разложены по частям: эти ведёт блок
+«Цінні папери».
+
+| Справочник | Функции | Таблица в образце |
+|---|---|---|
+| Типи цінних паперів | `csen.security_type_*` | `csen.security_type` |
+| Типи угод | `csen.security_deal_type_*` | `csen.security_deal_type` |
+| Контрагенти | `csen.counterparty_*` | `csen.counterparty` |
+| Валюти | `csen.currency_*` | `csen.currency` |
+
+У простого справочника — код, название, признак «действует» — три функции; `<справочник>` —
+имя его сущности (`currency`):
 
 | Функция | `request` | Возвращает |
 |---|---|---|
-| `csen.dictionary_list(user_data, request)` | `{"name": "currency"}` — только действующие; `{"name": "currency", "includeInactive": true}` — все | массив записей |
-| `csen.dictionary_lists(user_data, request)` | `{"names": ["currency", "counterparty"]}` — только действующие | объект, где ключ — имя справочника |
-| `csen.dictionary_save(user_data, request)` | `{"name": "currency", "item": {"id": null, "code": "PLN", "name": "Злотий", "version": null}}` | `{"res": {"result": 1, "id": 42}}` |
-| `csen.dictionary_set_active(user_data, request)` | `{"name": "currency", "id": 42, "isActive": false}` | `{"res": {"result": 1, "id": 42}}` |
+| `csen.<справочник>_list(user_data, request)` | `{"includeInactive": false}` — только действующие, для выпадающих списков; `{"includeInactive": true}` — все, для экрана правки | массив записей |
+| `csen.<справочник>_save(user_data, request)` | `{"id": null, "code": "PLN", "name": "Злотий", "version": null}` | `{"res": {"result": 1, "id": 42}}` |
+| `csen.<справочник>_set_active(user_data, request)` | `{"id": 42, "isActive": false}` | `{"res": {"result": 1, "id": 42}}` |
 
 Поля записи: `id`, `code`, `name`, `isActive`, `version`. Лишние поля просто попадут в ответ как есть.
 
-`dictionary_save` без `id` добавляет значение, с `id` — меняет название; код у существующего
-значения не меняется. Повтор кода и устаревшая `version` — `RAISE EXCEPTION` с текстом в `hint`
+`_save` без `id` добавляет значение, с `id` — меняет название; код у существующего значения
+не меняется. Повтор кода и устаревшая `version` — `RAISE EXCEPTION` с текстом в `hint`
 (разделы 5 и 6): «Код «PLN» вже є в довіднику», «Запис змінено іншим користувачем, оновіть
-сторінку».
+сторінку». Удаления нет: значение деактивируют, и оно пропадает из выпадающих списков, но
+остаётся в документах, которые на него ссылаются.
 
-Какой справочник в каком блоке меню, решает приложение (контроллер блока), а не база: в функции
-приходит только имя.
+Справочнику со своими полями и правилами (эмитенты с ЄДРПОУ и рейтингом) эти три функции не
+обязательны: он заводится обычной сущностью (раздел 4).
 
 ## 4. Сущности
 

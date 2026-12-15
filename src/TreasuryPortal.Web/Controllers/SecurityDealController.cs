@@ -28,6 +28,20 @@ public sealed class SecurityDealController(
         CheckResultForErrors(await Uow.SecurityDeals.GetListAsync(Me, cancellationToken));
 
     /// <summary>
+    /// GET api/securities/deals/lookups — выпадающие списки окна новой угоды одним запросом:
+    /// { "dealTypes", "currencies", "counterparties" }, только действующие значения. Отдаются
+    /// здесь, под правом записи угод, а не контроллером справочников: создавать угоды можно
+    /// и без права на правку справочников.
+    /// </summary>
+    [HttpGet("lookups")]
+    [AuthorizePerm(AppPermissions.SecurityDealWrite)]
+    public async Task<IActionResult> GetLookupsAsync(CancellationToken cancellationToken) =>
+        CheckResultsForErrors(
+            ("dealTypes", await Uow.SecurityDealTypes.GetListAsync(Me, cancellationToken: cancellationToken)),
+            ("currencies", await Uow.Currencies.GetListAsync(Me, cancellationToken: cancellationToken)),
+            ("counterparties", await Uow.Counterparties.GetListAsync(Me, cancellationToken: cancellationToken)));
+
+    /// <summary>
     /// GET api/securities/deals/securities — бумаги для выбора в новой угоде. Отдельно от
     /// <see cref="SecurityCatalogController"/>: создавать угоды можно и без права на сам довідник
     /// ЦП — каждый экран берёт нужное под своими правами.

@@ -17,8 +17,6 @@ export const AppRoles = {
 export type AppRole = (typeof AppRoles)[keyof typeof AppRoles];
 
 export const AppPermissions = {
-  /** Действующие значения справочников для выпадающих списков — нужно любой карточке. */
-  DictionaryRead: 'TPDictionaryRead',
   AuditRead: 'TPAuditRead',
   DealRead: 'TPDealRead',
 

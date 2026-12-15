@@ -5,7 +5,7 @@ namespace TreasuryPortal.Web.Auth;
 /// <summary>
 /// Закрывает контроллер или действие правом портала:
 ///
-///   [AuthorizePerm(AppPermissions.DictionaryRead)]
+///   [AuthorizePerm(AppPermissions.DealRead)]
 ///
 /// Несколько прав через запятую — «хотя бы одно из них». Так закрывается чтение раздела, у
 /// которого есть пара прав: писатель видит то же, что читатель, даже если право чтения ему

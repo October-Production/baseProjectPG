@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using TreasuryPortal.DbCore.Models;
+using TreasuryPortal.DbCore.Repositories.Abstract;
 using TreasuryPortal.DbCore.UOW.Abstract;
 using TreasuryPortal.Web.Auth;
 using TreasuryPortal.Web.Configuration.Abstract;
@@ -11,65 +12,69 @@ namespace TreasuryPortal.Web.Controllers;
 /// Довідники блоку «Цінні папери»: все значения вместе с неактивными, добавление, правка и
 /// деактивация. Удаления нет намеренно — на значения ссылаются угоди.
 ///
-/// Справочники блока перечислены в <see cref="Names"/>: чужое имя — 404, даже если такой
-/// справочник в базе есть, иначе право этого блока открывало бы правку справочников всех
-/// остальных. Справочник, нужный нескольким блокам (валюты), перечислен в контроллере каждого
-/// из них, и править его может держатель права любого из этих блоков.
+/// Каждый справочник живёт в своей таблице со своими функциями, и адрес здесь ведёт к своему
+/// репозиторию (<see cref="RepositoryFor"/>) — общего списка справочников нет. Чужой адрес — 404,
+/// поэтому право этого блока не открывает правку справочников других частей портала.
 ///
-/// Новый блок со своими справочниками = копия этого контроллера: свой адрес, свои права, свой
-/// список имён. Действующие значения для выпадающих списков отдаёт не он, а общий
-/// <see cref="DictionaryController"/>.
+/// Справочники сейчас разложены по частям портала. Если другой части понадобится этот же
+/// справочник, её контроллер возьмёт то же свойство ITreasuryUow — таблица и функции у него
+/// те же. Новый блок со своими справочниками = копия этого контроллера: свой адрес, свои права,
+/// свои строки в <see cref="RepositoryFor"/>.
 /// </summary>
-[Route("api/securities/dictionaries/{name}")]
+[Route("api/securities/dictionaries/{dictionary}")]
 [AuthorizePerm(AppPermissions.SecurityDictionaryRead, AppPermissions.SecurityDictionaryWrite)]
 public sealed class SecurityDictionaryController(ITreasuryUow uow, ISettingsHolder settings, CurrentUser currentUser)
     : ControllerCore(uow, settings, currentUser)
 {
-    /// <summary>Справочники блока. Тот же состав — во вкладках экрана features/securities.</summary>
-    public static readonly IReadOnlySet<string> Names = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-    {
-        DictionaryNames.SecurityType,
-        DictionaryNames.SecurityDealType,
-        DictionaryNames.Counterparty,
-        DictionaryNames.Currency,
-    };
-
-    /// <summary>GET api/securities/dictionaries/{name} — все значения, включая неактивные.</summary>
+    /// <summary>GET api/securities/dictionaries/{dictionary} — все значения, включая неактивные.</summary>
     [HttpGet]
-    public async Task<IActionResult> GetAllAsync(string name, CancellationToken cancellationToken) =>
-        Names.Contains(name)
-            ? CheckResultForErrors(await Uow.Dictionaries.GetAllAsync(Me, name, cancellationToken))
-            : UnknownDictionary(name);
+    public async Task<IActionResult> GetAllAsync(string dictionary, CancellationToken cancellationToken) =>
+        RepositoryFor(dictionary) is { } repository
+            ? CheckResultForErrors(await repository.GetListAsync(Me, includeInactive: true, cancellationToken))
+            : UnknownDictionary(dictionary);
 
-    /// <summary>POST api/securities/dictionaries/{name} — новое значение (без id) или правка.</summary>
+    /// <summary>POST api/securities/dictionaries/{dictionary} — новое значение (без id) или правка.</summary>
     [HttpPost]
     [AuthorizePerm(AppPermissions.SecurityDictionaryWrite)]
     public async Task<IActionResult> SaveAsync(
-        string name, [FromBody] DictionaryItemDraft item, CancellationToken cancellationToken) =>
-        Names.Contains(name)
-            ? CheckResultForErrors(await Uow.Dictionaries.SaveAsync(Me, name, item, cancellationToken))
-            : UnknownDictionary(name);
+        string dictionary, [FromBody] DictionaryItemDraft item, CancellationToken cancellationToken) =>
+        RepositoryFor(dictionary) is { } repository
+            ? CheckResultForErrors(await repository.SaveAsync(Me, item, cancellationToken))
+            : UnknownDictionary(dictionary);
 
-    /// <summary>POST api/securities/dictionaries/{name}/{id}/deactivate — убрать из выпадающих списков.</summary>
+    /// <summary>POST api/securities/dictionaries/{dictionary}/{id}/deactivate — убрать из выпадающих списков.</summary>
     [HttpPost("{id:long}/deactivate")]
     [AuthorizePerm(AppPermissions.SecurityDictionaryWrite)]
-    public Task<IActionResult> DeactivateAsync(string name, long id, CancellationToken cancellationToken) =>
-        SetActiveAsync(name, id, isActive: false, cancellationToken);
+    public Task<IActionResult> DeactivateAsync(string dictionary, long id, CancellationToken cancellationToken) =>
+        SetActiveAsync(dictionary, id, isActive: false, cancellationToken);
 
-    /// <summary>POST api/securities/dictionaries/{name}/{id}/activate — вернуть в действующие.</summary>
+    /// <summary>POST api/securities/dictionaries/{dictionary}/{id}/activate — вернуть в действующие.</summary>
     [HttpPost("{id:long}/activate")]
     [AuthorizePerm(AppPermissions.SecurityDictionaryWrite)]
-    public Task<IActionResult> ActivateAsync(string name, long id, CancellationToken cancellationToken) =>
-        SetActiveAsync(name, id, isActive: true, cancellationToken);
+    public Task<IActionResult> ActivateAsync(string dictionary, long id, CancellationToken cancellationToken) =>
+        SetActiveAsync(dictionary, id, isActive: true, cancellationToken);
+
+    /// <summary>
+    /// Справочники блока: адрес → свой репозиторий, то есть своя таблица и свои функции.
+    /// Те же адреса — во вкладках экрана (features/securities/data/security-dictionaries.ts).
+    /// </summary>
+    private IDictionaryRepository? RepositoryFor(string dictionary) => dictionary switch
+    {
+        "security-types" => Uow.SecurityTypes,
+        "deal-types" => Uow.SecurityDealTypes,
+        "counterparties" => Uow.Counterparties,
+        "currencies" => Uow.Currencies,
+        _ => null,
+    };
 
     private async Task<IActionResult> SetActiveAsync(
-        string name, long id, bool isActive, CancellationToken cancellationToken) =>
-        Names.Contains(name)
-            ? CheckResultForErrors(await Uow.Dictionaries.SetActiveAsync(Me, name, id, isActive, cancellationToken))
-            : UnknownDictionary(name);
+        string dictionary, long id, bool isActive, CancellationToken cancellationToken) =>
+        RepositoryFor(dictionary) is { } repository
+            ? CheckResultForErrors(await repository.SetActiveAsync(Me, id, isActive, cancellationToken))
+            : UnknownDictionary(dictionary);
 
-    private ObjectResult UnknownDictionary(string name) =>
+    private ObjectResult UnknownDictionary(string dictionary) =>
         Problem(
-            detail: $"Довідника «{name}» немає в розділі «Цінні папери»",
+            detail: $"Довідника «{dictionary}» немає в розділі «Цінні папери»",
             statusCode: StatusCodes.Status404NotFound);
 }

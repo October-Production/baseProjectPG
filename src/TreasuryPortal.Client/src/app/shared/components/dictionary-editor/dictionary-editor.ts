@@ -25,7 +25,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { DialogService } from '@core/dialogs/dialog.service';
 import { DictionariesApi } from '@core/dictionaries/dictionaries.api';
-import { DictionaryItem, DictionaryTab } from '@core/dictionaries/dictionary.model';
+import { DictionaryItem } from '@core/dictionaries/dictionary.model';
 import { NotificationService } from '@core/notifications/notification.service';
 import { EmptyState } from '../empty-state/empty-state';
 import { ListController, createListState } from '../../utils/list-controller';
@@ -33,13 +33,15 @@ import { DictionaryItemDialog, DictionaryItemDialogData } from './dictionary-ite
 
 /**
  * Правка одного простого справочника — код, название, «діє». Ставится во вкладку экрана
- * «Довідники» любого блока: блок передаёт адрес своего контроллера и решает, можно ли править.
+ * «Довідники» любого блока: блок передаёт адрес справочника в своём контроллере (у каждого
+ * справочника своя таблица и свой адрес) и решает, можно ли править.
  *
  * Сознательно умеет только простые справочники. Справочнику с собственными полями и правилами
  * нужна своя вкладка со своим компонентом — расширять этот под все случаи не надо.
  *
  * Применение:
- *   <tp-dictionary-editor blockPath="securities/dictionaries" [tab]="tab" [canEdit]="canEdit()" />
+ *   <tp-dictionary-editor apiPath="securities/dictionaries/deal-types" itemTitle="Тип угоди"
+ *                         [canEdit]="canEdit()" />
  */
 @Component({
   selector: 'tp-dictionary-editor',
@@ -67,9 +69,10 @@ export class DictionaryEditor {
   private readonly dialogs = inject(DialogService);
   private readonly notifications = inject(NotificationService);
 
-  /** Адрес контроллера справочников блока, например 'securities/dictionaries'. */
-  readonly blockPath = input.required<string>();
-  readonly tab = input.required<DictionaryTab>();
+  /** Адрес справочника в контроллере его блока, например 'securities/dictionaries/deal-types'. */
+  readonly apiPath = input.required<string>();
+  /** Одно значение — заголовок окна правки: «Тип угоди». */
+  readonly itemTitle = input.required<string>();
   /** Право записи блока: без него экран только показывает значения. */
   readonly canEdit = input(false);
 
@@ -83,8 +86,8 @@ export class DictionaryEditor {
   );
 
   private readonly items = rxResource({
-    params: () => ({ blockPath: this.blockPath(), name: this.tab().name }),
-    stream: ({ params }) => this.api.getAll(params.blockPath, params.name),
+    params: () => this.apiPath(),
+    stream: ({ params }) => this.api.getAll(params),
     defaultValue: [] as DictionaryItem[],
   });
 
@@ -138,7 +141,7 @@ export class DictionaryEditor {
 
     this.busyId.set(item.id);
     try {
-      await firstValueFrom(this.api.setActive(this.blockPath(), this.tab().name, item.id, isActive));
+      await firstValueFrom(this.api.setActive(this.apiPath(), item.id, isActive));
       this.notifications.show(isActive ? 'Значення знову діє' : 'Значення деактивовано');
       this.items.reload();
     } catch {
@@ -152,7 +155,7 @@ export class DictionaryEditor {
     const ref = this.dialog.open<DictionaryItemDialog, DictionaryItemDialogData, boolean>(DictionaryItemDialog, {
       width: '480px',
       disableClose: true,
-      data: { blockPath: this.blockPath(), name: this.tab().name, itemTitle: this.tab().itemTitle, item },
+      data: { apiPath: this.apiPath(), itemTitle: this.itemTitle(), item },
     });
 
     if (await firstValueFrom(ref.afterClosed())) {

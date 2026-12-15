@@ -6,12 +6,12 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 
 import { DictionariesApi } from '@core/dictionaries/dictionaries.api';
-import { DictionaryItem, DictionaryName } from '@core/dictionaries/dictionary.model';
+import { DictionaryItem } from '@core/dictionaries/dictionary.model';
 import { markAllTouched } from '@shared/utils/form-utils';
 
 export interface DictionaryItemDialogData {
-  blockPath: string;
-  name: DictionaryName;
+  /** Адрес справочника в контроллере его блока. */
+  apiPath: string;
   /** «Валюта» — в заголовок окна. */
   itemTitle: string;
   /** Нет — добавление нового значения. */
@@ -94,7 +94,7 @@ export class DictionaryItemDialog {
     const { code, name } = this.form.getRawValue();
     this.saving.set(true);
     this.api
-      .save(this.data.blockPath, this.data.name, {
+      .save(this.data.apiPath, {
         id: this.data.item?.id ?? null,
         code: code.trim(),
         name: name.trim(),

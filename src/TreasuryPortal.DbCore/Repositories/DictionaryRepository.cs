@@ -8,53 +8,32 @@ namespace TreasuryPortal.DbCore.Repositories;
 
 /// <inheritdoc cref="IDictionaryRepository"/>
 /// <remarks>
-/// Образец репозитория сущности: смотрите на него, когда добавляете свою. Всё, что он делает, —
-/// называет функцию и передаёт запрос; вызов, журнал и разбор ответа берёт на себя
-/// <see cref="EntityRepositoryCore"/>.
+/// Один класс на все простые справочники, но экземпляр — на каждый: имя сущности задаёт его
+/// таблицу и функции (security_deal_type → csen.security_deal_type_list и т.д.). Экземпляры
+/// создаёт <see cref="UOW.TreasuryUow"/>, по свойству на справочник.
+///
+/// Справочнику со своими полями и правилами (эмитенты с ЄДРПОУ и рейтингом) этот класс не нужен:
+/// он заводится обычной сущностью — своим репозиторием от <see cref="EntityRepositoryCore"/>.
 /// </remarks>
-internal sealed class DictionaryRepository(PgDataSource dataSource, ISystemLog log)
-    : EntityRepositoryCore(dataSource, log, "dictionary"), IDictionaryRepository
+internal sealed class DictionaryRepository(PgDataSource dataSource, ISystemLog log, string entity)
+    : EntityRepositoryCore(dataSource, log, entity), IDictionaryRepository
 {
     public Task<JsonElement> GetListAsync(
-        IUserCredential user, string dictionaryName, CancellationToken cancellationToken = default) =>
-        GetListAsync(
-            user,
-            request: new { name = dictionaryName },
-            cancellationToken: cancellationToken);
-
-    public Task<JsonElement> GetListsAsync(
-        IUserCredential user, IEnumerable<string> dictionaryNames, CancellationToken cancellationToken = default) =>
-        CallAsync(
-            user,
-            Entity,
-            "lists",
-            function: "dictionary_lists",
-            request: new { names = (dictionaryNames ?? []).Distinct(StringComparer.OrdinalIgnoreCase).ToArray() },
-            ReadItem,
-            cancellationToken);
-
-    public Task<JsonElement> GetAllAsync(
-        IUserCredential user, string dictionaryName, CancellationToken cancellationToken = default) =>
-        GetListAsync(
-            user,
-            request: new { name = dictionaryName, includeInactive = true },
-            cancellationToken: cancellationToken);
+        IUserCredential user, bool includeInactive = false, CancellationToken cancellationToken = default) =>
+        GetListAsync(user, request: new { includeInactive }, cancellationToken: cancellationToken);
 
     public Task<JsonElement> SaveAsync(
-        IUserCredential user, string dictionaryName, DictionaryItemDraft item, CancellationToken cancellationToken = default) =>
-        SaveAsync(
-            user,
-            request: new { name = dictionaryName, item },
-            cancellationToken: cancellationToken);
+        IUserCredential user, DictionaryItemDraft item, CancellationToken cancellationToken = default) =>
+        SaveAsync(user, request: item, cancellationToken: cancellationToken);
 
     public Task<JsonElement> SetActiveAsync(
-        IUserCredential user, string dictionaryName, long id, bool isActive, CancellationToken cancellationToken = default) =>
+        IUserCredential user, long id, bool isActive, CancellationToken cancellationToken = default) =>
         CallAsync(
             user,
             Entity,
             isActive ? "activate" : "deactivate",
-            function: "dictionary_set_active",
-            request: new { name = dictionaryName, id, isActive },
+            function: $"{Entity}_set_active",
+            request: new { id, isActive },
             ReadItem,
             cancellationToken);
 }

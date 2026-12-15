@@ -1,3 +1,5 @@
+import { DictionaryItem } from '@core/dictionaries/dictionary.model';
+
 /**
  * Модели раздела «Цінні папери». Контракты макета: поля подстроятся под настоящий сервис
  * довідника ЦП и под функции csen.security_deal_* (db/README.md).
@@ -58,6 +60,16 @@ export interface SecurityDeal {
   status?: string | null;
   comment?: string | null;
   createdBy?: string | null;
+}
+
+/**
+ * Выпадающие списки окна новой угоды: GET api/securities/deals/lookups. Только действующие
+ * значения; каждый список — из своего справочника (своей таблицы).
+ */
+export interface SecurityDealLookups {
+  dealTypes: DictionaryItem[] | null;
+  currencies: DictionaryItem[] | null;
+  counterparties: DictionaryItem[] | null;
 }
 
 /** Нова угода: POST api/securities/deals — то же, что SecurityDealDraft на сервере. */

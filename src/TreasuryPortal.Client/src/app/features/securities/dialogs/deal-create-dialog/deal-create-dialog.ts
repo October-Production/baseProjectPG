@@ -21,8 +21,6 @@ import { MatSelectModule } from '@angular/material/select';
 import { map, startWith } from 'rxjs';
 
 import { DialogService } from '@core/dialogs/dialog.service';
-import { DictionariesApi } from '@core/dictionaries/dictionaries.api';
-import { Dictionaries, DictionaryItem, DictionaryName } from '@core/dictionaries/dictionary.model';
 import { ActionResult } from '@shared/models/action-result.model';
 import { AmountPipe } from '@shared/pipes/amount.pipe';
 import { startOfDay, toIsoDate } from '@shared/utils/date-utils';
@@ -40,9 +38,9 @@ const SUGGESTIONS_LIMIT = 30;
  * Если база отказала, окно остаётся открытым вместе с введённым, а текст ошибки показывает
  * интерсептор.
  *
- * Справочники для выпадающих списков приходят одним запросом (api/dictionaries, только
- * действующие значения), бумаги — из контроллера угод: создать угоду можно и без права
- * на сам довідник ЦП.
+ * Выпадающие списки и бумаги отдаёт контроллер угод под правом записи угод
+ * (api/securities/deals/lookups и …/securities): создать угоду можно без прав на справочники
+ * блока и на сам довідник ЦП. Каждый список — из своего справочника, только действующие значения.
  */
 @Component({
   selector: 'tp-deal-create-dialog',
@@ -66,21 +64,16 @@ const SUGGESTIONS_LIMIT = 30;
 export class DealCreateDialog {
   protected readonly dialogRef = inject<MatDialogRef<DealCreateDialog, ActionResult>>(MatDialogRef);
   private readonly api = inject(SecuritiesApi);
-  private readonly dictionaries = inject(DictionariesApi);
   private readonly dialogs = inject(DialogService);
 
   protected readonly saving = signal(false);
   protected readonly submitted = signal(false);
   protected readonly showError = showFieldError;
 
-  private readonly lookups = rxResource({
-    stream: () =>
-      this.dictionaries.getActiveMany([
-        Dictionaries.SecurityDealType,
-        Dictionaries.Currency,
-        Dictionaries.Counterparty,
-      ]),
-  });
+  private readonly lookups = rxResource({ stream: () => this.api.getDealLookups() });
+
+  /** hasValue() обязателен: у ресурса в состоянии ошибки value() бросает исключение. */
+  private readonly lookupValues = computed(() => (this.lookups.hasValue() ? this.lookups.value() : undefined));
 
   private readonly securities = rxResource({
     stream: () => this.api.getDealSecurities(),
@@ -89,9 +82,9 @@ export class DealCreateDialog {
 
   protected readonly isLoading = computed(() => this.lookups.isLoading() || this.securities.isLoading());
 
-  protected readonly dealTypes = computed(() => this.lookup(Dictionaries.SecurityDealType));
-  protected readonly currencies = computed(() => this.lookup(Dictionaries.Currency));
-  protected readonly counterparties = computed(() => this.lookup(Dictionaries.Counterparty));
+  protected readonly dealTypes = computed(() => this.lookupValues()?.dealTypes ?? []);
+  protected readonly currencies = computed(() => this.lookupValues()?.currencies ?? []);
+  protected readonly counterparties = computed(() => this.lookupValues()?.counterparties ?? []);
 
   /** Погашенные бумаги в новую угоду не берём. */
   private readonly tradable = computed(() =>
@@ -194,9 +187,6 @@ export class DealCreateDialog {
       });
   }
 
-  private lookup(name: DictionaryName): DictionaryItem[] {
-    return (this.lookups.hasValue() ? this.lookups.value()?.[name] : undefined) ?? [];
-  }
 }
 
 /** Бумага выбрана из подсказки, а не просто набран текст. */

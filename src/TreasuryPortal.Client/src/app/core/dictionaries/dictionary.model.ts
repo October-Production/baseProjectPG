@@ -1,6 +1,6 @@
 /**
- * Значение простого справочника — код, название и признак «действует». Так его отдают
- * функции csen.dictionary_* (db/README.md, раздел 3).
+ * Значение простого справочника — код, название и признак «действует». Так его отдаёт функция
+ * csen.<справочник>_list (db/README.md, раздел 3).
  */
 export interface DictionaryItem {
   id: number;
@@ -20,24 +20,12 @@ export interface DictionaryItemDraft {
 }
 
 /**
- * Имена справочников портала — те же, что на сервере (DbCore/Models/DictionaryNames.cs).
- * Строковых имён в компонентах быть не должно: опечатку видно только в рантайме.
- */
-export const Dictionaries = {
-  Currency: 'currency',
-  SecurityType: 'securityType',
-  SecurityDealType: 'securityDealType',
-  Counterparty: 'counterparty',
-} as const;
-
-export type DictionaryName = (typeof Dictionaries)[keyof typeof Dictionaries];
-
-/**
- * Вкладка экрана «Довідники» какого-нибудь блока. Блок перечисляет свои справочники сам;
- * один справочник может стоять во вкладках нескольких блоков.
+ * Вкладка экрана «Довідники» блока. У каждого справочника своя таблица и свой адрес
+ * в контроллере блока; общего списка справочников нет — блок перечисляет свои вкладки сам.
  */
 export interface DictionaryTab {
-  name: DictionaryName;
+  /** Адрес справочника в контроллере блока и ключ вкладки в ?tab=: 'deal-types'. */
+  key: string;
   /** Название во множественном числе — заголовок вкладки: «Валюти». */
   title: string;
   /** Одно значение — заголовок окна правки: «Валюта». */

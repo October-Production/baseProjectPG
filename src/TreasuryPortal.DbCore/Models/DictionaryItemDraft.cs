@@ -3,8 +3,8 @@ using System.ComponentModel.DataAnnotations;
 namespace TreasuryPortal.DbCore.Models;
 
 /// <summary>
-/// Значение простого справочника на сохранение: тело POST api/&lt;блок&gt;/dictionaries/{name}
-/// и поле item запроса csen.dictionary_save. Без <see cref="Id"/> — новое значение.
+/// Значение простого справочника на сохранение: тело POST api/&lt;блок&gt;/dictionaries/&lt;справочник&gt;
+/// и запрос csen.&lt;справочник&gt;_save. Без <see cref="Id"/> — новое значение.
 ///
 /// Простой справочник — это код, название и признак «действует». Справочнику, которому нужно
 /// больше полей и своя логика (эмитенты с ЄДРПОУ и рейтингом), место не здесь: он заводится
