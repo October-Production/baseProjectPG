@@ -1,5 +1,5 @@
 using System.Text.Json;
-using TreasuryPortal.DbCore.Models;
+using TreasuryPortal.DbCore.Models.Securities;
 using TreasuryPortal.DbCore.Models.Abstract;
 
 namespace TreasuryPortal.DbCore.Repositories.Abstract;

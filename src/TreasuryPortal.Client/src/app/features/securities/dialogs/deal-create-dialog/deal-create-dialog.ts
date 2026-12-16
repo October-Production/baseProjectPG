@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   FormControl,
@@ -18,12 +18,12 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
-import { map, startWith } from 'rxjs';
+import { map, merge, startWith } from 'rxjs';
 
 import { DialogService } from '@core/dialogs/dialog.service';
 import { ActionResult } from '@shared/models/action-result.model';
 import { AmountPipe } from '@shared/pipes/amount.pipe';
-import { startOfDay, toIsoDate } from '@shared/utils/date-utils';
+import { addDays, startOfDay, toIsoDate } from '@shared/utils/date-utils';
 import { markAllTouched, showFieldError } from '@shared/utils/form-utils';
 import { SecuritiesApi } from '../../data/securities.api';
 import { Security } from '../../data/securities.model';
@@ -41,6 +41,12 @@ const SUGGESTIONS_LIMIT = 30;
  * Выпадающие списки и бумаги отдаёт контроллер угод под правом записи угод
  * (api/securities/deals/lookups и …/securities): создать угоду можно без прав на справочники
  * блока и на сам довідник ЦП. Каждый список — из своего справочника, только действующие значения.
+ *
+ * Справочники здесь не только подписи — их флаги решают, что показывает окно:
+ *  * тип угоди: requiresCounterparty — есть ли поле контрагента, settlementDays — дата розрахунків
+ *    по умолчанию (дата угоди + N днів);
+ *  * валюта: minorUnits — сколько знаков у суммы.
+ * Те же правила проверяет и применяет csen.security_deal_save: база форме не доверяет.
  */
 @Component({
   selector: 'tp-deal-create-dialog',
@@ -73,7 +79,9 @@ export class DealCreateDialog {
   private readonly lookups = rxResource({ stream: () => this.api.getDealLookups() });
 
   /** hasValue() обязателен: у ресурса в состоянии ошибки value() бросает исключение. */
-  private readonly lookupValues = computed(() => (this.lookups.hasValue() ? this.lookups.value() : undefined));
+  private readonly lookupValues = computed(() =>
+    this.lookups.hasValue() ? this.lookups.value() : undefined,
+  );
 
   private readonly securities = rxResource({
     stream: () => this.api.getDealSecurities(),
@@ -85,8 +93,12 @@ export class DealCreateDialog {
   protected readonly dealTypes = computed(() => this.lookupValues()?.dealTypes ?? []);
   protected readonly currencies = computed(() => this.lookupValues()?.currencies ?? []);
   protected readonly counterparties = computed(() => this.lookupValues()?.counterparties ?? []);
+  protected readonly portfolios = computed(() => this.lookupValues()?.portfolios ?? []);
 
-  /** Погашенные бумаги в новую угоду не берём. */
+  /**
+   * Погашенные бумаги в новую угоду не берём: их отсеивает внешняя система (activeOnly),
+   * здесь — страховка по дате.
+   */
   private readonly tradable = computed(() =>
     (this.securities.hasValue() ? this.securities.value() : []).filter(security => isTradable(security)),
   );
@@ -104,6 +116,7 @@ export class DealCreateDialog {
       price: new FormControl<number | null>(null, [Validators.required, Validators.min(0.000001)]),
       currency: ['', Validators.required],
       counterparty: ['', Validators.required],
+      portfolio: ['', Validators.required],
       comment: ['', Validators.maxLength(500)],
     },
     { validators: settlementNotBeforeDeal },
@@ -138,6 +151,28 @@ export class DealCreateDialog {
     return quantity && price ? quantity * price : null;
   });
 
+  /** Выбранный тип угоди: его флаги решают, что показывает окно. */
+  protected readonly dealType = computed(() =>
+    this.dealTypes().find(type => type.code === this.values().dealType),
+  );
+
+  /** Поле контрагента — только если тип угоди его требует; пока тип не выбран, поле есть. */
+  protected readonly requiresCounterparty = computed(() => this.dealType()?.requiresCounterparty ?? true);
+
+  /** Знаков после запятой у суммы — из справочника валют; база округляет так же. */
+  protected readonly minorUnits = computed(
+    () => this.currencies().find(currency => currency.code === this.values().currency)?.minorUnits ?? 2,
+  );
+
+  constructor() {
+    // Сменили тип угоди или дату угоди — флаги типа применяются заново. Дату розрахунків
+    // можно поправить руками: она держится до следующей смены типа или даты угоди
+    const { dealType, dealDate } = this.form.controls;
+    merge(dealType.valueChanges, dealDate.valueChanges)
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.applyDealType());
+  }
+
   protected readonly displaySecurity = (value: Security | string | null): string =>
     typeof value === 'string' ? value : securityLabel(value);
 
@@ -146,6 +181,28 @@ export class DealCreateDialog {
     const security = event.option.value as Security;
     if (this.currencies().some(currency => currency.code === security.currency)) {
       this.form.controls.currency.setValue(security.currency);
+    }
+  }
+
+  /** Флаги выбранного типа угоди: поле контрагента и дата розрахунків = дата угоди + T+N. */
+  private applyDealType(): void {
+    const type = this.dealTypes().find(item => item.code === this.form.controls.dealType.value);
+    if (!type) {
+      return;
+    }
+
+    // Выключенное поле не проверяется и не мешает сохранить; его значение сбрасывается
+    const counterparty = this.form.controls.counterparty;
+    if (type.requiresCounterparty) {
+      counterparty.enable({ emitEvent: false });
+    } else {
+      counterparty.reset('', { emitEvent: false });
+      counterparty.disable({ emitEvent: false });
+    }
+
+    const dealDate = this.form.controls.dealDate.value;
+    if (dealDate) {
+      this.form.controls.settlementDate.setValue(addDays(dealDate, type.settlementDays));
     }
   }
 
@@ -177,7 +234,8 @@ export class DealCreateDialog {
         quantity: value.quantity!,
         price: value.price!,
         currency: value.currency,
-        counterparty: value.counterparty,
+        counterparty: this.requiresCounterparty() ? value.counterparty : null,
+        portfolio: value.portfolio,
         comment: value.comment.trim() || null,
       })
       .subscribe({
@@ -186,7 +244,6 @@ export class DealCreateDialog {
         error: () => this.saving.set(false),
       });
   }
-
 }
 
 /** Бумага выбрана из подсказки, а не просто набран текст. */
@@ -204,5 +261,7 @@ const wholeNumber: ValidatorFn = (control: AbstractControl): ValidationErrors | 
 const settlementNotBeforeDeal: ValidatorFn = (group: AbstractControl): ValidationErrors | null => {
   const deal = group.get('dealDate')?.value as Date | null;
   const settlement = group.get('settlementDate')?.value as Date | null;
-  return deal && settlement && startOfDay(settlement) < startOfDay(deal) ? { settlementBeforeDeal: true } : null;
+  return deal && settlement && startOfDay(settlement) < startOfDay(deal)
+    ? { settlementBeforeDeal: true }
+    : null;
 };

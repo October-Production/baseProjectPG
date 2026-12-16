@@ -4,8 +4,10 @@
 -- Не миграция: так функции проходят контракт портала на пустой базе разработки. Ничего не
 -- заменяет — без OR REPLACE и в одной транзакции; если объект уже есть, не создаст ничего.
 --
--- Типы угод, контрагенты и валюты — из таблиц своих справочников (security-dictionaries.sql):
--- запускайте его первым или поменяйте join'ы и проверки под свои таблицы.
+-- Типы угод, контрагенты, валюты и портфели — из таблиц своих справочников
+-- (security-dictionaries.sql): запускайте его первым или поменяйте join'ы и проверки под свои
+-- таблицы. Флаги справочников здесь работают так же, как в окне угоди: тип угоди решает,
+-- нужен ли контрагент, валюта — сколько знаков после запятой у суммы.
 -- Проверки прав по user_data здесь нет — добавьте её (db/README.md, раздел 4).
 -- =============================================================================================
 
@@ -21,9 +23,11 @@ create table csen.security_deal (
     security_name   text,
     quantity        bigint         not null check (quantity > 0),
     price           numeric(20, 6) not null check (price > 0),
-    amount          numeric(20, 2) not null,
+    amount          numeric(20, 4) not null,
     currency        text           not null,
-    counterparty    text           not null,
+    -- Пусто, если тип угоди контрагента не предусматривает (security_deal_type.requires_counterparty)
+    counterparty    text,
+    portfolio       text           not null,
     status          text           not null default 'NEW',
     comment         text,
     created_by      text           not null,
@@ -54,14 +58,19 @@ as $$
                d.price,
                d.amount,
                d.currency,
+               c.minor_units     as "currencyMinorUnits",
                d.counterparty,
                cp.name           as "counterpartyName",
+               d.portfolio,
+               sp.name           as "portfolioName",
                case d.status when 'NEW' then 'Нова' else d.status end as status,
                d.comment,
                d.created_by      as "createdBy"
           from csen.security_deal d
           left join csen.security_deal_type dt on dt.code = d.deal_type
           left join csen.counterparty cp on cp.code = d.counterparty
+          left join csen.currency c on c.code = d.currency
+          left join csen.security_portfolio sp on sp.code = d.portfolio
          order by d.deal_date desc, d.id desc
          limit 1000
     ) t;
@@ -74,28 +83,54 @@ returns json
 language plpgsql
 as $$
 declare
-    _id     bigint;
-    _number text;
+    _id                    bigint;
+    _number                text;
+    _requires_counterparty boolean;
+    _counterparty          text := nullif(trim(request->>'counterparty'), '');
+    _minor_units           integer;
 begin
     -- Справочные значения — только действующие. Портал выбирает их из списков, но база
     -- проверяет сама: запрос мог прийти не из портала
-    if not exists (select 1 from csen.security_deal_type where code = request->>'dealType' and is_active) then
+    select t.requires_counterparty into _requires_counterparty
+      from csen.security_deal_type t
+     where t.code = request->>'dealType' and t.is_active;
+
+    if not found then
         raise exception 'security_deal_save: deal type' using hint = 'Тип угоди не знайдено серед діючих';
     end if;
 
-    if not exists (select 1 from csen.counterparty where code = request->>'counterparty' and is_active) then
-        raise exception 'security_deal_save: counterparty' using hint = 'Контрагента не знайдено серед діючих';
+    -- Нужен ли контрагент, решает флаг типа угоди — тот же, что прячет поле в окне угоди
+    if _requires_counterparty then
+        if _counterparty is null then
+            raise exception 'security_deal_save: counterparty required'
+                using hint = 'Для цього типу угоди потрібен контрагент';
+        end if;
+
+        if not exists (select 1 from csen.counterparty where code = _counterparty and is_active) then
+            raise exception 'security_deal_save: counterparty' using hint = 'Контрагента не знайдено серед діючих';
+        end if;
+    else
+        _counterparty := null;
     end if;
 
-    if not exists (select 1 from csen.currency where code = request->>'currency' and is_active) then
+    select c.minor_units into _minor_units
+      from csen.currency c
+     where c.code = request->>'currency' and c.is_active;
+
+    if not found then
         raise exception 'security_deal_save: currency' using hint = 'Валюту не знайдено серед діючих';
+    end if;
+
+    -- У портфелей деактивации нет: достаточно, что такой есть
+    if not exists (select 1 from csen.security_portfolio where code = request->>'portfolio') then
+        raise exception 'security_deal_save: portfolio' using hint = 'Портфель не знайдено в довіднику';
     end if;
 
     _number := to_char(current_date, 'YYYY') || '/' || lpad(nextval('csen.security_deal_number_seq')::text, 5, '0');
 
     insert into csen.security_deal (
         number, deal_date, settlement_date, deal_type, isin, security_name,
-        quantity, price, amount, currency, counterparty, comment, created_by)
+        quantity, price, amount, currency, counterparty, portfolio, comment, created_by)
     values (
         _number,
         (request->>'dealDate')::date,
@@ -105,9 +140,11 @@ begin
         request->>'securityName',
         (request->>'quantity')::bigint,
         (request->>'price')::numeric,
-        round((request->>'quantity')::bigint * (request->>'price')::numeric, 2),
+        -- Сумма — со знаками после запятой валюты угоди: у гривни 2, у єни 0
+        round((request->>'quantity')::bigint * (request->>'price')::numeric, _minor_units),
         request->>'currency',
-        request->>'counterparty',
+        _counterparty,
+        request->>'portfolio',
         nullif(trim(request->>'comment'), ''),
         user_data->>'name')
     returning id into _id;

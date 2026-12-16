@@ -1,27 +1,24 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 
-import { DictionariesApi } from '@core/dictionaries/dictionaries.api';
-import { DictionaryItem } from '@core/dictionaries/dictionary.model';
-import { markAllTouched } from '@shared/utils/form-utils';
+import { DictionaryEndpoint } from '@core/dictionaries/dictionary-endpoint';
+import { DictionaryItem, DictionaryItemDraft } from '@core/dictionaries/dictionary.model';
+import { DictionaryDialogBase } from './dictionary-dialog-base';
+import { DictionaryDialogData } from './dictionary-editor-state';
 
-export interface DictionaryItemDialogData {
-  /** Адрес справочника в контроллере его блока. */
-  apiPath: string;
-  /** «Валюта» — в заголовок окна. */
+export interface DictionaryItemDialogData extends DictionaryDialogData<DictionaryItem> {
+  /** Справочник, в который сохранять: окно общее для всех стандартных справочников. */
+  endpoint: DictionaryEndpoint<DictionaryItem, DictionaryItemDraft>;
+  /** Одно значение — в заголовок окна: «Тип цінного паперу». */
   itemTitle: string;
-  /** Нет — добавление нового значения. */
-  item?: DictionaryItem;
 }
 
 /**
- * Добавление и правка значения простого справочника. Сохраняет само и закрывается только после
- * успешного ответа: если база отказала (такой код уже есть), окно остаётся открытым вместе
- * с введённым, а текст ошибки показывает интерсептор.
+ * Добавление и правка значения стандартного справочника — код и название.
  *
  * Код у существующего значения не меняется: по нему значение узнают в выгрузках и в соседних
  * системах. Ошибку в коде исправляют новым значением и деактивацией старого.
@@ -31,14 +28,14 @@ export interface DictionaryItemDialogData {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule],
   template: `
-    <h2 mat-dialog-title>{{ data.item ? 'Зміна' : 'Нове значення' }} · {{ data.itemTitle }}</h2>
+    <h2 mat-dialog-title>{{ isEdit ? 'Зміна' : 'Нове значення' }} · {{ data.itemTitle }}</h2>
 
     <form [formGroup]="form" (ngSubmit)="save()">
-      <mat-dialog-content class="fields">
+      <mat-dialog-content class="tp-form-stack">
         <mat-form-field>
           <mat-label>Код</mat-label>
           <input matInput formControlName="code" maxlength="50" autocomplete="off" />
-          @if (data.item) {
+          @if (isEdit) {
             <mat-hint>Код не змінюється: виправляють новим значенням</mat-hint>
           }
           @if (form.controls.code.hasError('required')) {
@@ -56,54 +53,31 @@ export interface DictionaryItemDialogData {
       </mat-dialog-content>
 
       <mat-dialog-actions align="end">
-        <button matButton type="button" [disabled]="saving()" (click)="dialogRef.close(false)">Скасувати</button>
+        <button matButton type="button" [disabled]="saving()" (click)="cancel()">Скасувати</button>
         <button matButton="filled" type="submit" [disabled]="saving()">Зберегти</button>
       </mat-dialog-actions>
     </form>
   `,
-  styles: `
-    .fields {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      padding-top: 8px;
-    }
-  `,
 })
-export class DictionaryItemDialog {
-  protected readonly data = inject<DictionaryItemDialogData>(MAT_DIALOG_DATA);
-  protected readonly dialogRef = inject<MatDialogRef<DictionaryItemDialog, boolean>>(MatDialogRef);
-  private readonly api = inject(DictionariesApi);
-
-  protected readonly saving = signal(false);
+export class DictionaryItemDialog extends DictionaryDialogBase<
+  DictionaryItem,
+  DictionaryItemDraft,
+  DictionaryItemDialogData
+> {
+  protected readonly endpoint = this.data.endpoint;
 
   protected readonly form = inject(NonNullableFormBuilder).group({
     code: [
-      { value: this.data.item?.code ?? '', disabled: !!this.data.item },
+      { value: this.data.item?.code ?? '', disabled: this.isEdit },
       [Validators.required, Validators.maxLength(50)],
     ],
     name: [this.data.item?.name ?? '', [Validators.required, Validators.maxLength(250)]],
   });
 
   protected save(): void {
-    if (this.form.invalid) {
-      markAllTouched(this.form);
-      return;
-    }
-
-    const { code, name } = this.form.getRawValue();
-    this.saving.set(true);
-    this.api
-      .save(this.data.apiPath, {
-        id: this.data.item?.id ?? null,
-        code: code.trim(),
-        name: name.trim(),
-        version: this.data.item?.version ?? null,
-      })
-      .subscribe({
-        next: () => this.dialogRef.close(true),
-        // Текст ошибки уже показал интерсептор; окно остаётся открытым вместе с введённым
-        error: () => this.saving.set(false),
-      });
+    this.submit(this.form, () => {
+      const value = this.form.getRawValue();
+      return { code: value.code.trim(), name: value.name.trim() };
+    });
   }
 }

@@ -1,5 +1,8 @@
 <div class="tp-page">
-  <tp-page-header [title]="value()?.name || isin()" [subtitle]="value() ? value()!.isin + ' · ' + value()!.type : ''">
+  <tp-page-header
+    [title]="value()?.name || isin()"
+    [subtitle]="value() ? value()!.isin + ' · ' + typeName() : ''"
+  >
     <a matButton routerLink="/securities/catalog">
       <mat-icon>arrow_back</mat-icon>
       До переліку
@@ -20,7 +23,7 @@
         </div>
         <div>
           <dt>Тип</dt>
-          <dd>{{ card.type }}</dd>
+          <dd>{{ typeName() }}</dd>
         </div>
         <div>
           <dt>Статус</dt>
@@ -28,7 +31,9 @@
         </div>
         <div class="wide">
           <dt>Емітент</dt>
-          <dd>{{ card.issuer }} <span class="tp-muted">· код {{ card.issuerCode }}</span></dd>
+          <dd>
+            {{ card.issuer }} <span class="tp-muted">· код {{ card.issuerCode }}</span>
+          </dd>
         </div>
         <div>
           <dt>Валюта</dt>

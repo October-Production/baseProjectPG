@@ -89,8 +89,11 @@ a {
     white-space: nowrap;
   }
 
-  // Длинный текст переносится только там, где это разрешили явно
-  .tp-wrap {
+  // Длинный текст переносится только там, где это разрешили явно. td.tp-wrap — не слабее правила
+  // выше: просто .tp-wrap ячейке проигрывал, и nowrap оставался
+  .tp-wrap,
+  th.tp-wrap,
+  td.tp-wrap {
     white-space: normal;
   }
 }
@@ -112,6 +115,17 @@ a {
   &--negative {
     color: var(--tp-negative);
   }
+}
+
+/** Колонка кнопок в конце строки: по ширине кнопок, прижата вправо. */
+.tp-cell-actions {
+  width: 1%;
+  text-align: right;
+}
+
+/** Неактивное значение справочника: видно, но не спорит с действующими. */
+.tp-row-inactive td:not(.tp-cell-actions) {
+  color: var(--mat-sys-on-surface-variant);
 }
 
 /** Строка, по которой можно кликнуть, чтобы открыть карточку. */
@@ -138,6 +152,18 @@ a {
 
 .tp-col-2 {
   grid-column: span 2;
+}
+
+/**
+ * Поля в один столбец — окна правки справочников. Второй селектор — для mat-dialog-content:
+ * стили Material подключаются позже глобальных, и одиночный класс проиграл бы их display: block.
+ */
+.tp-form-stack,
+.mat-mdc-dialog-content.tp-form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 8px;
 }
 
 .tp-col-3 {

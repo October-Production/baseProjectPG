@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
-using TreasuryPortal.DbCore.Models;
+using TreasuryPortal.DbCore.Models.Securities;
 using TreasuryPortal.DbCore.UOW.Abstract;
 using TreasuryPortal.Integrations.Services.Securities;
 using TreasuryPortal.Integrations.Services.Securities.Abstract;
@@ -7,7 +7,7 @@ using TreasuryPortal.Web.Auth;
 using TreasuryPortal.Web.Configuration.Abstract;
 using TreasuryPortal.Web.Controllers.Base;
 
-namespace TreasuryPortal.Web.Controllers;
+namespace TreasuryPortal.Web.Controllers.Securities;
 
 /// <summary>
 /// Угоди з цінними паперами — сущность в нашей базе. Образец контроллера с парой прав: чтение
@@ -28,28 +28,30 @@ public sealed class SecurityDealController(
         CheckResultForErrors(await Uow.SecurityDeals.GetListAsync(Me, cancellationToken));
 
     /// <summary>
-    /// GET api/securities/deals/lookups — выпадающие списки окна новой угоды одним запросом:
-    /// { "dealTypes", "currencies", "counterparties" }, только действующие значения. Отдаются
-    /// здесь, под правом записи угод, а не контроллером справочников: создавать угоды можно
-    /// и без права на правку справочников.
+    /// GET api/securities/deals/lookups — справочники окна новой угоди одним запросом:
+    /// { "dealTypes", "currencies", "counterparties", "portfolios" }. Каждый — из своей таблицы
+    /// и в своей модели: флаги типа угоди и знаки валюты окно использует, а не только показывает.
+    /// Только действующие значения. Отдаются здесь, под правом записи угод, а не контроллерами
+    /// справочников: создавать угоды можно и без права на правку справочников.
     /// </summary>
     [HttpGet("lookups")]
     [AuthorizePerm(AppPermissions.SecurityDealWrite)]
     public async Task<IActionResult> GetLookupsAsync(CancellationToken cancellationToken) =>
         CheckResultsForErrors(
-            ("dealTypes", await Uow.SecurityDealTypes.GetListAsync(Me, cancellationToken: cancellationToken)),
-            ("currencies", await Uow.Currencies.GetListAsync(Me, cancellationToken: cancellationToken)),
-            ("counterparties", await Uow.Counterparties.GetListAsync(Me, cancellationToken: cancellationToken)));
+            ("dealTypes", await Uow.SecurityDealTypes.GetListAsync(Me, cancellationToken)),
+            ("currencies", await Uow.Currencies.GetListAsync(Me, cancellationToken)),
+            ("counterparties", await Uow.Counterparties.GetListAsync(Me, cancellationToken)),
+            ("portfolios", await Uow.SecurityPortfolios.GetListAsync(Me, cancellationToken)));
 
     /// <summary>
-    /// GET api/securities/deals/securities — бумаги для выбора в новой угоде. Отдельно от
-    /// <see cref="SecurityCatalogController"/>: создавать угоды можно и без права на сам довідник
-    /// ЦП — каждый экран берёт нужное под своими правами.
+    /// GET api/securities/deals/securities — бумаги для выбора в новой угоде: только в обращении,
+    /// их отбирает внешняя система. Отдельно от <see cref="SecurityCatalogController"/>: создавать
+    /// угоды можно и без права на сам довідник ЦП — каждый экран берёт нужное под своими правами.
     /// </summary>
     [HttpGet("securities")]
     [AuthorizePerm(AppPermissions.SecurityDealWrite)]
     public Task<IReadOnlyList<Security>> GetSecuritiesAsync(CancellationToken cancellationToken) =>
-        securities.GetListAsync(Me, cancellationToken);
+        securities.SearchAsync(Me, new SecuritySearch { ActiveOnly = true }, cancellationToken);
 
     /// <summary>POST api/securities/deals — нова угода. Ответ — { "res": { "result", "id", "number" } }.</summary>
     [HttpPost]

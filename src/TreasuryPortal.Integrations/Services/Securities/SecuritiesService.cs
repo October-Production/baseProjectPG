@@ -20,10 +20,18 @@ internal sealed class SecuritiesService(SoapClient soap) : ISecuritiesService
     /// <summary>Раздел настроек Configuration:ServiceLinks:SecuritiesService.</summary>
     public const string Name = "SecuritiesService";
 
-    public async Task<IReadOnlyList<Security>> GetListAsync(
-        IUserCredential user, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Security>> SearchAsync(
+        IUserCredential user, SecuritySearch search, CancellationToken cancellationToken = default)
     {
-        var response = await soap.CallAsync(user, new GetSecuritiesRequest(), cancellationToken);
+        // Условия поиска — в запрос: отбирает внешняя система, а не портал после неё
+        var request = new GetSecuritiesRequest
+        {
+            Type = Condition(search.Type),
+            Currency = Condition(search.Currency),
+            ActiveOnly = search.ActiveOnly,
+        };
+
+        var response = await soap.CallAsync(user, request, cancellationToken);
 
         return [.. response.Items.Select(ToSecurity)];
     }
@@ -35,6 +43,9 @@ internal sealed class SecuritiesService(SoapClient soap) : ISecuritiesService
 
         return response.Security is { } card ? ToCard(card) : null;
     }
+
+    /// <summary>Пустое условие — null: такой элемент в запрос не попадает и поиск не ограничивает.</summary>
+    private static string? Condition(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static Security ToSecurity(SecurityXml item) =>
         new(

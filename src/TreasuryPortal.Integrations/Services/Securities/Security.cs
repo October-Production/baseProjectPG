@@ -4,6 +4,11 @@ namespace TreasuryPortal.Integrations.Services.Securities;
 /// Цінний папір у переліку довідника — модель портала, а не контракт сервиса: экран не знает,
 /// как называются поля в WSDL. Набор полей — макет, подстроится под настоящий сервис.
 /// </summary>
+/// <param name="Type">
+/// Код типа — тот же, что в справочнике «Типи цінних паперів» нашей базы (csen.security_type):
+/// по нему экран подписывает и фильтрует бумаги.
+/// </param>
+/// <param name="Currency">Літерний код валюты — как в справочнике «Валюти».</param>
 /// <param name="CouponRate">Купон, % річних; у акций — null.</param>
 public sealed record Security(
     string Isin,

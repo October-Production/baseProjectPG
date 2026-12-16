@@ -1,166 +1,95 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  inject,
-  input,
-  signal,
-  viewChild,
-} from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
+import { ChangeDetectionStrategy, Component, input, viewChild } from '@angular/core';
 import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
-import { MatTooltipModule } from '@angular/material/tooltip';
-import { firstValueFrom } from 'rxjs';
 
-import { DialogService } from '@core/dialogs/dialog.service';
-import { DictionariesApi } from '@core/dictionaries/dictionaries.api';
-import { DictionaryItem } from '@core/dictionaries/dictionary.model';
-import { NotificationService } from '@core/notifications/notification.service';
-import { EmptyState } from '../empty-state/empty-state';
-import { ListController, createListState } from '../../utils/list-controller';
+import { DeactivatableDictionaryEndpoint } from '@core/dictionaries/dictionary-endpoint';
+import { DictionaryItem, DictionaryItemDraft } from '@core/dictionaries/dictionary.model';
+import { DictionaryEditorState } from './dictionary-editor-state';
 import { DictionaryItemDialog, DictionaryItemDialogData } from './dictionary-item-dialog';
+import { DictionaryPanel } from './dictionary-panel';
+import { DictionaryRowActions } from './dictionary-row-actions';
+import { DictionaryStatus } from './dictionary-status';
 
 /**
- * Правка одного простого справочника — код, название, «діє». Ставится во вкладку экрана
- * «Довідники» любого блока: блок передаёт адрес справочника в своём контроллере (у каждого
- * справочника своя таблица и свой адрес) и решает, можно ли править.
+ * Редактор СТАНДАРТНОГО справочника — код, название, «діє». Ставится во вкладку экрана
+ * «Довідники» любого блока: блок передаёт endpoint справочника из своего API и решает, можно ли
+ * править. Своего кода стандартному справочнику на клиенте больше не нужно:
  *
- * Сознательно умеет только простые справочники. Справочнику с собственными полями и правилами
- * нужна своя вкладка со своим компонентом — расширять этот под все случаи не надо.
- *
- * Применение:
- *   <tp-dictionary-editor apiPath="securities/dictionaries/deal-types" itemTitle="Тип угоди"
+ *   <tp-dictionary-editor [endpoint]="api.securityTypes" itemTitle="Тип цінного паперу"
  *                         [canEdit]="canEdit()" />
+ *
+ * Справочнику со своими полями нужен свой редактор — из тех же кирпичей (DictionaryEditorState,
+ * DictionaryPanel), но со своими колонками и своей формой; образец — вкладка «Типи угод»
+ * (features/securities/pages/security-dictionaries/deal-types). Расширять этот под все случаи не надо.
  */
 @Component({
   selector: 'tp-dictionary-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    FormsModule,
-    MatButtonModule,
-    MatFormFieldModule,
-    MatIconModule,
-    MatInputModule,
     MatPaginatorModule,
-    MatProgressBarModule,
-    MatSlideToggleModule,
     MatSortModule,
     MatTableModule,
-    MatTooltipModule,
-    EmptyState,
+    DictionaryPanel,
+    DictionaryRowActions,
+    DictionaryStatus,
   ],
-  templateUrl: './dictionary-editor.html',
-  styleUrl: './dictionary-editor.scss',
+  template: `
+    <tp-dictionary-panel [state]="editor">
+      <table mat-table matSort class="tp-table" [dataSource]="editor.list.datasource">
+        <ng-container matColumnDef="code">
+          <th mat-header-cell mat-sort-header *matHeaderCellDef>Код</th>
+          <td mat-cell class="tp-mono" *matCellDef="let row">{{ row.code }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="name">
+          <th mat-header-cell mat-sort-header *matHeaderCellDef>Назва</th>
+          <td mat-cell class="tp-wrap" *matCellDef="let row">{{ row.name }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="isActive">
+          <th mat-header-cell mat-sort-header *matHeaderCellDef>Стан</th>
+          <td mat-cell *matCellDef="let row"><tp-dictionary-status [active]="row.isActive" /></td>
+        </ng-container>
+
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef></th>
+          <td mat-cell class="tp-cell-actions" *matCellDef="let row">
+            <tp-dictionary-row-actions [state]="editor" [item]="row" />
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="columns(); sticky: true"></tr>
+        <tr mat-row [class.tp-row-inactive]="!row.isActive" *matRowDef="let row; columns: columns()"></tr>
+      </table>
+
+      <mat-paginator showFirstLastButtons (page)="editor.list.onPage($event)" />
+    </tp-dictionary-panel>
+  `,
 })
 export class DictionaryEditor {
-  private readonly api = inject(DictionariesApi);
-  private readonly dialog = inject(MatDialog);
-  private readonly dialogs = inject(DialogService);
-  private readonly notifications = inject(NotificationService);
-
-  /** Адрес справочника в контроллере его блока, например 'securities/dictionaries/deal-types'. */
-  readonly apiPath = input.required<string>();
-  /** Одно значение — заголовок окна правки: «Тип угоди». */
+  /** Справочник из API блока, например SecurityDictionariesApi.securityTypes. */
+  readonly endpoint = input.required<DeactivatableDictionaryEndpoint<DictionaryItem, DictionaryItemDraft>>();
+  /** Одно значение — заголовок окна правки: «Тип цінного паперу». */
   readonly itemTitle = input.required<string>();
-  /** Право записи блока: без него экран только показывает значения. */
+  /** Право записи блока: без него вкладка только показывает значения. */
   readonly canEdit = input(false);
-
-  protected readonly showInactive = signal(false);
-
-  /** Строка, над которой сейчас идёт деактивация: её кнопки блокируются. */
-  protected readonly busyId = signal<number | null>(null);
-
-  protected readonly columns = computed(() =>
-    this.canEdit() ? ['code', 'name', 'isActive', 'actions'] : ['code', 'name', 'isActive'],
-  );
-
-  private readonly items = rxResource({
-    params: () => this.apiPath(),
-    stream: ({ params }) => this.api.getAll(params),
-    defaultValue: [] as DictionaryItem[],
-  });
-
-  protected readonly isLoading = this.items.isLoading;
-  protected readonly hasError = computed(() => this.items.error() !== undefined);
-  protected readonly inactiveCount = computed(() =>
-    this.items.hasValue() ? this.items.value().filter(item => !item.isActive).length : 0,
-  );
 
   private readonly paginator = viewChild(MatPaginator);
   private readonly sort = viewChild(MatSort);
 
-  protected readonly list = new ListController<DictionaryItem>(
-    {
-      // Своё состояние у каждой вкладки: поиск во «Валютах» не должен оказаться в «Контрагентах»
-      state: createListState(),
-      key: row => String(row.id),
-      searchFields: ['code', 'name'],
-      filter: () => {
-        const showInactive = this.showInactive();
-        return row => showInactive || row.isActive;
-      },
-    },
-    this.paginator,
-    this.sort,
-  );
+  protected readonly editor = new DictionaryEditorState<DictionaryItem>({
+    endpoint: this.endpoint,
+    dialog: DictionaryItemDialog,
+    dialogData: (): Omit<DictionaryItemDialogData, 'item'> => ({
+      endpoint: this.endpoint(),
+      itemTitle: this.itemTitle(),
+    }),
+    canEdit: this.canEdit,
+    searchFields: ['code', 'name'],
+    paginator: this.paginator,
+    sort: this.sort,
+  });
 
-  constructor() {
-    // hasValue() обязателен: у ресурса в состоянии ошибки value() бросает исключение
-    effect(() => this.list.rows.set(this.items.hasValue() ? this.items.value() : []));
-  }
-
-  protected add(): void {
-    void this.openItem();
-  }
-
-  protected edit(item: DictionaryItem): void {
-    void this.openItem(item);
-  }
-
-  protected async setActive(item: DictionaryItem, isActive: boolean): Promise<void> {
-    if (!isActive) {
-      const confirmed = await this.dialogs.confirm(
-        `Деактивувати «${item.name}»?\nЗначення зникне з випадаючих списків, а в наявних документах залишиться.`,
-        { title: 'Деактивація', confirmText: 'Деактивувати', cancelText: 'Відміна' },
-      );
-      if (!confirmed) {
-        return;
-      }
-    }
-
-    this.busyId.set(item.id);
-    try {
-      await firstValueFrom(this.api.setActive(this.apiPath(), item.id, isActive));
-      this.notifications.show(isActive ? 'Значення знову діє' : 'Значення деактивовано');
-      this.items.reload();
-    } catch {
-      // текст ошибки показал интерсептор
-    } finally {
-      this.busyId.set(null);
-    }
-  }
-
-  private async openItem(item?: DictionaryItem): Promise<void> {
-    const ref = this.dialog.open<DictionaryItemDialog, DictionaryItemDialogData, boolean>(DictionaryItemDialog, {
-      width: '480px',
-      disableClose: true,
-      data: { apiPath: this.apiPath(), itemTitle: this.itemTitle(), item },
-    });
-
-    if (await firstValueFrom(ref.afterClosed())) {
-      this.notifications.show(item ? 'Зміни збережено' : 'Значення додано');
-      this.items.reload();
-    }
-  }
+  protected readonly columns = this.editor.columns(['code', 'name', 'isActive']);
 }

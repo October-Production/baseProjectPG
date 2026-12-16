@@ -6,6 +6,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTableModule } from '@angular/material/table';
 import { RouterLink } from '@angular/router';
 
+import { nameByCode } from '@core/dictionaries/dictionary.model';
 import { EmptyState } from '@shared/components/empty-state/empty-state';
 import { PageHeader } from '@shared/components/page-header/page-header';
 import { AmountPipe } from '@shared/pipes/amount.pipe';
@@ -16,7 +17,7 @@ import { SecurityCard } from '../../data/securities.model';
 
 /**
  * Картка цінного паперу: параметры выпуска и график купонов. Только просмотр — справочник
- * ведёт внешняя система.
+ * ведёт внешняя система. Название типа — из справочника блока в нашей базе, как в списке.
  *
  * ISIN приходит из адреса (/securities/catalog/:isin) прямо во input: так настроен роутер
  * (withComponentInputBinding), ActivatedRoute здесь не нужен.
@@ -50,6 +51,8 @@ export class SecurityCardPage {
     stream: ({ params }) => this.api.getCard(params),
   });
 
+  private readonly lookups = rxResource({ stream: () => this.api.getCatalogLookups() });
+
   protected readonly isLoading = this.card.isLoading;
 
   /** hasValue() обязателен: у ресурса в состоянии ошибки value() бросает исключение. */
@@ -59,9 +62,17 @@ export class SecurityCardPage {
 
   protected readonly hasError = computed(() => this.card.error() !== undefined);
 
+  /** Название типа по коду; справочник не ответил — сам код. */
+  protected readonly typeName = computed(() =>
+    nameByCode(this.lookups.hasValue() ? this.lookups.value().securityTypes : null, this.value()?.type),
+  );
+
   /** Ближайший купон, который ещё не выплачен, — его строку видно сразу. */
   protected readonly nextCouponNumber = computed(() => {
     const today = startOfDay(new Date()).getTime();
-    return this.value()?.coupons.find(coupon => (toDate(coupon.paymentDate)?.getTime() ?? 0) >= today)?.number ?? null;
+    return (
+      this.value()?.coupons.find(coupon => (toDate(coupon.paymentDate)?.getTime() ?? 0) >= today)?.number ??
+      null
+    );
   });
 }

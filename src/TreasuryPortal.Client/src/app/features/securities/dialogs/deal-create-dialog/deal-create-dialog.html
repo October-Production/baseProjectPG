@@ -45,7 +45,11 @@
         </mat-autocomplete>
         @if (showError(form.controls.security, submitted())) {
           <mat-error>
-            {{ form.controls.security.hasError('notSelected') ? 'Оберіть папір зі списку' : 'Оберіть цінний папір' }}
+            {{
+              form.controls.security.hasError('notSelected')
+                ? 'Оберіть папір зі списку'
+                : 'Оберіть цінний папір'
+            }}
           </mat-error>
         }
       </mat-form-field>
@@ -70,20 +74,44 @@
         />
         <mat-datepicker-toggle matIconSuffix [for]="settlementDatePicker" />
         <mat-datepicker #settlementDatePicker />
+        @if (dealType(); as type) {
+          <mat-hint>T+{{ type.settlementDays }} за типом угоди</mat-hint>
+        }
         @if (showError(form.controls.settlementDate, submitted())) {
           <mat-error>Вкажіть дату розрахунків</mat-error>
         }
       </mat-form-field>
 
+      @if (requiresCounterparty()) {
+        <mat-form-field>
+          <mat-label>Контрагент</mat-label>
+          <mat-select formControlName="counterparty">
+            @for (item of counterparties(); track item.id) {
+              <mat-option [value]="item.code">
+                {{ item.name }}
+                @if (item.edrpou) {
+                  <span class="tp-muted"> · {{ item.edrpou }}</span>
+                }
+              </mat-option>
+            }
+          </mat-select>
+          @if (showError(form.controls.counterparty, submitted())) {
+            <mat-error>Оберіть контрагента</mat-error>
+          }
+        </mat-form-field>
+      }
+
       <mat-form-field>
-        <mat-label>Контрагент</mat-label>
-        <mat-select formControlName="counterparty">
-          @for (item of counterparties(); track item.id) {
-            <mat-option [value]="item.code">{{ item.name }}</mat-option>
+        <mat-label>Портфель</mat-label>
+        <mat-select formControlName="portfolio">
+          @for (item of portfolios(); track item.id) {
+            <mat-option [value]="item.code">
+              {{ item.name }} <span class="tp-muted">· {{ item.ifrsCategory }}</span>
+            </mat-option>
           }
         </mat-select>
-        @if (showError(form.controls.counterparty, submitted())) {
-          <mat-error>Оберіть контрагента</mat-error>
+        @if (showError(form.controls.portfolio, submitted())) {
+          <mat-error>Оберіть портфель</mat-error>
         }
       </mat-form-field>
 
@@ -127,7 +155,7 @@
 
     <p class="total">
       Сума угоди:
-      <strong class="tp-amount">{{ amount() == null ? '—' : (amount() | amount) }}</strong>
+      <strong class="tp-amount">{{ amount() == null ? '—' : (amount() | amount: minorUnits()) }}</strong>
       {{ form.controls.currency.value }}
     </p>
   </mat-dialog-content>

@@ -2,6 +2,10 @@
   width: 240px;
 }
 
+.currency {
+  width: 200px;
+}
+
 .search {
   width: 320px;
 }
@@ -15,4 +19,10 @@ mat-progress-bar {
 .name {
   min-width: 220px;
   max-width: 360px;
+}
+
+// Эмитент переносится, но не сжимается в столбик из трёх строк
+.issuer {
+  min-width: 180px;
+  max-width: 280px;
 }

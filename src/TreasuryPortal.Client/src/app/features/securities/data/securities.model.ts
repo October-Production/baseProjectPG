@@ -1,4 +1,5 @@
 import { DictionaryItem } from '@core/dictionaries/dictionary.model';
+import { Counterparty, Currency, SecurityDealType, SecurityPortfolio } from './security-dictionaries.model';
 
 /**
  * Модели раздела «Цінні папери». Контракты макета: поля подстроятся под настоящий сервис
@@ -11,14 +12,27 @@ import { DictionaryItem } from '@core/dictionaries/dictionary.model';
 export interface Security {
   isin: string;
   name: string;
+  /** Код типа — из справочника «Типи цінних паперів» нашей базы; название — из lookups. */
   type: string;
   issuer: string;
+  /** Літерний код валюты — из справочника «Валюти». */
   currency: string;
   nominal: number;
   /** Купон, % річних; у акций — null. */
   couponRate: number | null;
   maturityDate: string | null;
   status: string;
+}
+
+/**
+ * Условия поиска в довіднику ЦП: GET api/securities/catalog?type=…&currency=…&activeOnly=…
+ * Коды — из справочников нашей базы (lookups), а ищет по ним внешняя система. Пустая строка —
+ * условие не задано и на сервер не уходит. На сервере — SecuritySearch.
+ */
+export interface SecuritySearch {
+  type: string;
+  currency: string;
+  activeOnly: boolean;
 }
 
 /** Картка паперу: GET api/securities/catalog/{isin}. */
@@ -55,21 +69,38 @@ export interface SecurityDeal {
   price: number;
   amount: number;
   currency: string;
-  counterparty: string;
+  /** Знаков после запятой у валюты угоди: так показывается сумма. */
+  currencyMinorUnits?: number | null;
+  /** Пусто, если тип угоди контрагента не требует. */
+  counterparty: string | null;
   counterpartyName?: string | null;
+  portfolio: string;
+  portfolioName?: string | null;
   status?: string | null;
   comment?: string | null;
   createdBy?: string | null;
 }
 
 /**
- * Выпадающие списки окна новой угоды: GET api/securities/deals/lookups. Только действующие
- * значения; каждый список — из своего справочника (своей таблицы).
+ * Справочники довідника ЦП: GET api/securities/catalog/lookups — для фильтров и подписей.
+ * Вместе с неактивными: бумага остаётся во внешней системе и после деактивации её типа у нас.
+ */
+export interface SecurityCatalogLookups {
+  /** Стандартный справочник: код, название, «діє». */
+  securityTypes: DictionaryItem[] | null;
+  currencies: Currency[] | null;
+}
+
+/**
+ * Справочники окна новой угоды: GET api/securities/deals/lookups. Только действующие значения,
+ * каждый список — из своего справочника и в своей модели: флаги типа угоди и знаки валюты окно
+ * использует, а не только показывает.
  */
 export interface SecurityDealLookups {
-  dealTypes: DictionaryItem[] | null;
-  currencies: DictionaryItem[] | null;
-  counterparties: DictionaryItem[] | null;
+  dealTypes: SecurityDealType[] | null;
+  currencies: Currency[] | null;
+  counterparties: Counterparty[] | null;
+  portfolios: SecurityPortfolio[] | null;
 }
 
 /** Нова угода: POST api/securities/deals — то же, что SecurityDealDraft на сервере. */
@@ -82,7 +113,9 @@ export interface SecurityDealDraft {
   quantity: number;
   price: number;
   currency: string;
-  counterparty: string;
+  /** null, если тип угоди контрагента не требует (requiresCounterparty). */
+  counterparty: string | null;
+  portfolio: string;
   comment: string | null;
 }
 

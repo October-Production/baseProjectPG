@@ -10,27 +10,48 @@ namespace TreasuryPortal.Integrations.Services.Securities;
 ///
 /// Данные выдуманы: ISIN, эмитенты и коды не настоящие. Статус считается от сегодняшней даты,
 /// поэтому часть бумаг со временем станет «Погашено» — так и задумано.
+///
+/// Условия поиска подделка выполняет сама, как обещает настоящий сервис: так на машине разработчика
+/// видно, что коды из формы действительно доходят до той стороны.
 /// </summary>
 internal sealed class FakeSecuritiesService : ISecuritiesService
 {
-    private const string Ovdp = "ОВДП";
-    private const string OvdpFx = "ОВДП валютні";
-    private const string Corporate = "Облігації підприємств";
-    private const string Municipal = "Облігації місцевих позик";
-    private const string Shares = "Акції";
+    // Коды типов — как в справочнике security_type нашей базы: названия экран берёт оттуда
+    private const string Ovdp = "OVDP";
+    private const string OvdpFx = "OVDP_FX";
+    private const string Corporate = "CORP";
+    private const string Municipal = "MUNI";
+    private const string Shares = "SHARE";
 
     private const string MinFin = "Міністерство фінансів України";
     private const string Depository = "Центральний депозитарій";
 
     private static readonly IReadOnlyList<SecurityCard> Cards = Create();
 
-    public Task<IReadOnlyList<Security>> GetListAsync(
-        IUserCredential user, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<Security>>([.. Cards.Select(card => card.ToListItem())]);
+    public Task<IReadOnlyList<Security>> SearchAsync(
+        IUserCredential user, SecuritySearch search, CancellationToken cancellationToken = default)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+
+        IReadOnlyList<Security> found =
+        [
+            .. Cards
+                .Where(card => Matches(search.Type, card.Type) && Matches(search.Currency, card.Currency))
+                .Where(card => !search.ActiveOnly || card.MaturityDate is null || card.MaturityDate >= today)
+                .Select(card => card.ToListItem()),
+        ];
+
+        return Task.FromResult(found);
+    }
 
     public Task<SecurityCard?> GetCardAsync(
         IUserCredential user, string isin, CancellationToken cancellationToken = default) =>
         Task.FromResult(Cards.FirstOrDefault(card => string.Equals(card.Isin, isin, StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>Пустое условие не ограничивает; коды сравниваются без учёта регистра.</summary>
+    private static bool Matches(string? condition, string value) =>
+        string.IsNullOrWhiteSpace(condition) ||
+        string.Equals(condition.Trim(), value, StringComparison.OrdinalIgnoreCase);
 
     private static List<SecurityCard> Create() =>
     [

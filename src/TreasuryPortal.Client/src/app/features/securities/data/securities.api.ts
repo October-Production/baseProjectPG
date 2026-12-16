@@ -1,19 +1,42 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
 import { apiUrl } from '@core/api/api';
 import { ActionResponse } from '@shared/models/action-result.model';
-import { Security, SecurityCard, SecurityDeal, SecurityDealDraft, SecurityDealLookups } from './securities.model';
+import {
+  Security,
+  SecurityCard,
+  SecurityCatalogLookups,
+  SecurityDeal,
+  SecurityDealDraft,
+  SecurityDealLookups,
+  SecuritySearch,
+} from './securities.model';
 
 /** Обращения раздела «Цінні папери» к API. Компоненты не знают ни адресов, ни формы ответа. */
 @Injectable({ providedIn: 'root' })
 export class SecuritiesApi {
   private readonly http = inject(HttpClient);
 
-  /** Довідник ЦП целиком — из внешней системы, поэтому может ответить 502/504. */
-  getCatalog(): Observable<Security[]> {
-    return this.http.get<Security[] | null>(apiUrl('securities/catalog')).pipe(map(asList));
+  /**
+   * Поиск в довіднику ЦП. Условия уходят на сервер, а с него — запросом во внешнюю систему:
+   * отбирает она, поэтому может ответить 502/504. Пустые условия не отправляются.
+   */
+  searchCatalog(search: SecuritySearch): Observable<Security[]> {
+    let params = new HttpParams().set('activeOnly', search.activeOnly);
+    if (search.type) {
+      params = params.set('type', search.type);
+    }
+    if (search.currency) {
+      params = params.set('currency', search.currency);
+    }
+    return this.http.get<Security[] | null>(apiUrl('securities/catalog'), { params }).pipe(map(asList));
+  }
+
+  /** Типы и валюты для фильтров и подписей довідника ЦП — из нашей базы, под правом довідника. */
+  getCatalogLookups(): Observable<SecurityCatalogLookups> {
+    return this.http.get<SecurityCatalogLookups>(apiUrl('securities/catalog/lookups'));
   }
 
   getCard(isin: string): Observable<SecurityCard> {

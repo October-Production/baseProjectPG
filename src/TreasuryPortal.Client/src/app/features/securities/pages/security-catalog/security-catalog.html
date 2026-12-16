@@ -1,19 +1,46 @@
 <div class="tp-page">
-  <tp-page-header title="Довідник цінних паперів" subtitle="Дані надходять із зовнішньої системи" />
+  <tp-page-header
+    title="Довідник цінних паперів"
+    subtitle="Пошук виконує зовнішня система; переліки типів і валют — з довідників порталу"
+  />
 
   <div class="tp-toolbar-row">
     <mat-form-field class="type">
       <mat-label>Тип</mat-label>
-      <mat-select [ngModel]="filters.type()" (ngModelChange)="filters.type.set($event)">
+      <mat-select [ngModel]="type()" (ngModelChange)="type.set($event)">
         <mat-option value="">Усі типи</mat-option>
-        @for (type of types(); track type) {
-          <mat-option [value]="type">{{ type }}</mat-option>
+        @for (type of types(); track type.id) {
+          <mat-option [value]="type.code">{{ type.name }}</mat-option>
         }
       </mat-select>
     </mat-form-field>
 
+    <mat-form-field class="currency">
+      <mat-label>Валюта</mat-label>
+      <mat-select [ngModel]="currency()" (ngModelChange)="currency.set($event)">
+        <mat-option value="">Усі валюти</mat-option>
+        @for (currency of currencies(); track currency.id) {
+          <mat-option [value]="currency.code">{{ currency.code }} · {{ currency.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-slide-toggle [checked]="activeOnly()" (change)="activeOnly.set($event.checked)">
+      Тільки в обігу
+    </mat-slide-toggle>
+
+    <button matButton="filled" type="button" [disabled]="isLoading()" (click)="search()">
+      <mat-icon>search</mat-icon>
+      Знайти
+    </button>
+    @if (changed()) {
+      <span class="tp-muted">Умови змінено — натисніть «Знайти»</span>
+    }
+  </div>
+
+  <div class="tp-toolbar-row">
     <mat-form-field class="search">
-      <mat-label>Пошук за ISIN, назвою, емітентом</mat-label>
+      <mat-label>Фільтр знайденого: ISIN, назва, емітент</mat-label>
       <input
         matInput
         type="search"
@@ -21,12 +48,8 @@
         [ngModel]="list.searchText()"
         (ngModelChange)="list.searchText.set($event)"
       />
-      <mat-icon matSuffix>search</mat-icon>
+      <mat-icon matSuffix>filter_list</mat-icon>
     </mat-form-field>
-
-    <mat-slide-toggle [checked]="filters.tradableOnly()" (change)="filters.tradableOnly.set($event.checked)">
-      Тільки в обігу
-    </mat-slide-toggle>
 
     <span class="tp-spacer"></span>
     <span class="tp-muted">Записів: {{ list.filtered().length }}</span>
@@ -48,14 +71,14 @@
         <td mat-cell class="tp-wrap name" *matCellDef="let row">{{ row.name }}</td>
       </ng-container>
 
-      <ng-container matColumnDef="type">
+      <ng-container matColumnDef="typeName">
         <th mat-header-cell mat-sort-header *matHeaderCellDef>Тип</th>
-        <td mat-cell *matCellDef="let row">{{ row.type }}</td>
+        <td mat-cell *matCellDef="let row">{{ row.typeName }}</td>
       </ng-container>
 
       <ng-container matColumnDef="issuer">
         <th mat-header-cell mat-sort-header *matHeaderCellDef>Емітент</th>
-        <td mat-cell class="tp-wrap" *matCellDef="let row">{{ row.issuer }}</td>
+        <td mat-cell class="tp-wrap issuer" *matCellDef="let row">{{ row.issuer }}</td>
       </ng-container>
 
       <ng-container matColumnDef="currency">
@@ -70,7 +93,9 @@
 
       <ng-container matColumnDef="couponRate">
         <th mat-header-cell mat-sort-header class="tp-num" *matHeaderCellDef>Купон, %</th>
-        <td mat-cell class="tp-num" *matCellDef="let row">{{ row.couponRate == null ? '—' : (row.couponRate | amount) }}</td>
+        <td mat-cell class="tp-num" *matCellDef="let row">
+          {{ row.couponRate == null ? '—' : (row.couponRate | amount) }}
+        </td>
       </ng-container>
 
       <ng-container matColumnDef="maturityDate">
@@ -98,7 +123,7 @@
       @if (hasError()) {
         <tp-empty-state icon="cloud_off" message="Не вдалося отримати довідник із зовнішньої системи" />
       } @else {
-        <tp-empty-state message="Нічого не знайдено" />
+        <tp-empty-state message="Нічого не знайдено за цими умовами" />
       }
     }
   </div>

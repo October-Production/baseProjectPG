@@ -1,6 +1,6 @@
 using System.Text.Json;
 using TreasuryPortal.DbCore.Log.Abstract;
-using TreasuryPortal.DbCore.Models;
+using TreasuryPortal.DbCore.Models.Securities;
 using TreasuryPortal.DbCore.Models.Abstract;
 using TreasuryPortal.DbCore.Repositories.Abstract;
 

@@ -12,13 +12,25 @@ public static class SecuritiesXml
 }
 
 /// <summary>
-/// Перелік цінних паперів — операция getSecurities. Контракт макета: один файл на операцию,
-/// запрос, ответ и их части рядом, как у B2.
+/// Поиск в переліку цінних паперів — операция getSecurities: условия поиска уходят сюда, и бумаги
+/// отбирает сама внешняя система. Контракт макета: один файл на операцию, запрос, ответ и их части
+/// рядом, как у B2. Имена и порядок элементов возьмите из WSDL: строгий сервис проверяет и порядок.
 /// </summary>
 [XmlRoot("getSecurities", Namespace = SecuritiesXml.Namespace)]
 [SoapAction("getSecurities")]
 public sealed class GetSecuritiesRequest : ISoapRequest<GetSecuritiesResponse>
 {
+    /// <summary>
+    /// Код типа — из справочника «Типи цінних паперів» нашей базы. null — любой тип: элемент
+    /// со значением null XmlSerializer не пишет вовсе.
+    /// </summary>
+    [XmlElement("type")]
+    public string? Type { get; set; }
+
+    /// <summary>Літерний код валюты — из справочника «Валюти». null — любая валюта.</summary>
+    [XmlElement("currency")]
+    public string? Currency { get; set; }
+
     /// <summary>true — только бумаги в обращении; по умолчанию вместе с погашенными.</summary>
     [XmlElement("activeOnly")]
     public bool ActiveOnly { get; set; }

@@ -1,3 +1,5 @@
+using TreasuryPortal.DbCore.Models.Dictionaries;
+using TreasuryPortal.DbCore.Models.Securities.Dictionaries;
 using TreasuryPortal.DbCore.Repositories.Abstract;
 
 namespace TreasuryPortal.DbCore.UOW.Abstract;
@@ -14,21 +16,27 @@ public interface ITreasuryUow
     IAuthorizationRepository Authorization { get; }
 
     // --- Справочники ------------------------------------------------------------------------
-    // Каждый — в своей таблице со своими функциями. Сейчас справочники разложены по частям
-    // портала: эти ведёт блок «Цінні папери». Понадобится справочник в другой части — она берёт
-    // то же свойство, второй таблицы под него не нужно.
+    // У каждого своя таблица и свои функции. Стандартный справочник (код, название, «діє») —
+    // с общей моделью DictionaryItemDraft, справочник со своими полями — со своей моделью в папке
+    // блока (Models/Securities/Dictionaries). Тип свойства говорит, что справочник умеет:
+    // деактивацию — только IDeactivatableDictionaryRepository.
+    // Сейчас справочники разложены по частям портала: эти ведёт блок «Цінні папери». Понадобится
+    // справочник в другой части — она берёт то же свойство, второй таблицы под него не нужно.
 
-    /// <summary>Типи цінних паперів: csen.security_type_*.</summary>
-    IDictionaryRepository SecurityTypes { get; }
+    /// <summary>Типи цінних паперів: csen.security_type_*. Стандартный справочник — общая модель.</summary>
+    IDeactivatableDictionaryRepository<DictionaryItemDraft> SecurityTypes { get; }
 
     /// <summary>Типи угод з цінними паперами: csen.security_deal_type_*.</summary>
-    IDictionaryRepository SecurityDealTypes { get; }
+    IDeactivatableDictionaryRepository<SecurityDealTypeDraft> SecurityDealTypes { get; }
 
     /// <summary>Контрагенти: csen.counterparty_*.</summary>
-    IDictionaryRepository Counterparties { get; }
+    IDeactivatableDictionaryRepository<CounterpartyDraft> Counterparties { get; }
 
     /// <summary>Валюти: csen.currency_*.</summary>
-    IDictionaryRepository Currencies { get; }
+    IDeactivatableDictionaryRepository<CurrencyDraft> Currencies { get; }
+
+    /// <summary>Портфелі цінних паперів: csen.security_portfolio_*. Без деактивации.</summary>
+    IDictionaryRepository<SecurityPortfolioDraft> SecurityPortfolios { get; }
 
     // --- Сущности, по одному свойству на каждую ---------------------------------------------
 

@@ -1,4 +1,6 @@
 using TreasuryPortal.DbCore.Log.Abstract;
+using TreasuryPortal.DbCore.Models.Dictionaries;
+using TreasuryPortal.DbCore.Models.Securities.Dictionaries;
 using TreasuryPortal.DbCore.Repositories;
 using TreasuryPortal.DbCore.Repositories.Abstract;
 using TreasuryPortal.DbCore.UOW.Abstract;
@@ -17,18 +19,22 @@ public sealed class TreasuryUow(PgDataSource dataSource, ISystemLog log) : ITrea
     private readonly Lazy<IAuthorizationRepository> _authorization =
         new(() => new AuthorizationRepository(dataSource, log));
 
-    // Справочник — одно поле и одно свойство; строка — имя его сущности в базе
-    private readonly Lazy<IDictionaryRepository> _securityTypes =
-        new(() => new DictionaryRepository(dataSource, log, "security_type"));
+    // Справочник — одно поле и одно свойство: имя его сущности в базе и его модель.
+    // Деактивируемый — DeactivatableDictionaryRepository, без деактивации — DictionaryRepository.
+    private readonly Lazy<IDeactivatableDictionaryRepository<DictionaryItemDraft>> _securityTypes =
+        new(() => new DeactivatableDictionaryRepository<DictionaryItemDraft>(dataSource, log, "security_type"));
 
-    private readonly Lazy<IDictionaryRepository> _securityDealTypes =
-        new(() => new DictionaryRepository(dataSource, log, "security_deal_type"));
+    private readonly Lazy<IDeactivatableDictionaryRepository<SecurityDealTypeDraft>> _securityDealTypes =
+        new(() => new DeactivatableDictionaryRepository<SecurityDealTypeDraft>(dataSource, log, "security_deal_type"));
 
-    private readonly Lazy<IDictionaryRepository> _counterparties =
-        new(() => new DictionaryRepository(dataSource, log, "counterparty"));
+    private readonly Lazy<IDeactivatableDictionaryRepository<CounterpartyDraft>> _counterparties =
+        new(() => new DeactivatableDictionaryRepository<CounterpartyDraft>(dataSource, log, "counterparty"));
 
-    private readonly Lazy<IDictionaryRepository> _currencies =
-        new(() => new DictionaryRepository(dataSource, log, "currency"));
+    private readonly Lazy<IDeactivatableDictionaryRepository<CurrencyDraft>> _currencies =
+        new(() => new DeactivatableDictionaryRepository<CurrencyDraft>(dataSource, log, "currency"));
+
+    private readonly Lazy<IDictionaryRepository<SecurityPortfolioDraft>> _securityPortfolios =
+        new(() => new DictionaryRepository<SecurityPortfolioDraft>(dataSource, log, "security_portfolio"));
 
     // Новая сущность добавляется одним полем и одним свойством
     private readonly Lazy<ISecurityDealRepository> _securityDeals =
@@ -36,13 +42,15 @@ public sealed class TreasuryUow(PgDataSource dataSource, ISystemLog log) : ITrea
 
     public IAuthorizationRepository Authorization => _authorization.Value;
 
-    public IDictionaryRepository SecurityTypes => _securityTypes.Value;
+    public IDeactivatableDictionaryRepository<DictionaryItemDraft> SecurityTypes => _securityTypes.Value;
 
-    public IDictionaryRepository SecurityDealTypes => _securityDealTypes.Value;
+    public IDeactivatableDictionaryRepository<SecurityDealTypeDraft> SecurityDealTypes => _securityDealTypes.Value;
 
-    public IDictionaryRepository Counterparties => _counterparties.Value;
+    public IDeactivatableDictionaryRepository<CounterpartyDraft> Counterparties => _counterparties.Value;
 
-    public IDictionaryRepository Currencies => _currencies.Value;
+    public IDeactivatableDictionaryRepository<CurrencyDraft> Currencies => _currencies.Value;
+
+    public IDictionaryRepository<SecurityPortfolioDraft> SecurityPortfolios => _securityPortfolios.Value;
 
     public ISecurityDealRepository SecurityDeals => _securityDeals.Value;
 }

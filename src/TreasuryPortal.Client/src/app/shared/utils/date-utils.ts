@@ -27,6 +27,13 @@ export function toDate(value: Date | string | null | undefined): Date | null {
   return isNaN(date.getTime()) ? null : date;
 }
 
+/** Дата через days календарных дней; время суток сохраняется, переход на летнее время не мешает. */
+export function addDays(date: Date, days: number): Date {
+  const value = new Date(date);
+  value.setDate(value.getDate() + days);
+  return value;
+}
+
 /**
  * Дата для типизированного тела запроса (DateOnly на сервере): yyyy-MM-dd по местному календарю.
  * toISOString() сюда не годится: он переводит в UTC, и полночь по Киеву становится вчерашним днём.

@@ -72,6 +72,7 @@ export class DealList {
     'amount',
     'currency',
     'counterparty',
+    'portfolio',
     'settlementDate',
     'status',
   ] as const;
@@ -90,7 +91,15 @@ export class DealList {
   protected readonly list = new ListController<SecurityDeal>(
     {
       state: inject(ListStateService).get('securities-deals'),
-      searchFields: ['number', 'isin', 'securityName', 'counterparty', 'counterpartyName', 'dealTypeName'],
+      searchFields: [
+        'number',
+        'isin',
+        'securityName',
+        'counterparty',
+        'counterpartyName',
+        'dealTypeName',
+        'portfolioName',
+      ],
     },
     this.paginator,
     this.sort,

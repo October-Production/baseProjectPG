@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace TreasuryPortal.DbCore.Models;
+namespace TreasuryPortal.DbCore.Models.Securities;
 
 /// <summary>
 /// Новая угода з цінним папером: тело POST api/securities/deals и запрос csen.security_deal_save.
@@ -10,7 +10,7 @@ namespace TreasuryPortal.DbCore.Models;
 /// </summary>
 public sealed record SecurityDealDraft : IValidatableObject
 {
-    /// <summary>Код из справочника securityDealType: BUY, SELL…</summary>
+    /// <summary>Код из справочника security_deal_type: BUY, SELL…</summary>
     [Required(ErrorMessage = "Вкажіть тип угоди")]
     [StringLength(20)]
     public string DealType { get; init; } = "";
@@ -47,10 +47,17 @@ public sealed record SecurityDealDraft : IValidatableObject
     [StringLength(3, MinimumLength = 3, ErrorMessage = "Валюта — трилітерний код")]
     public string Currency { get; init; } = "";
 
-    /// <summary>Код из справочника counterparty.</summary>
-    [Required(ErrorMessage = "Оберіть контрагента")]
+    /// <summary>
+    /// Код из справочника counterparty. Нужен ли он, решает тип угоди (флаг requiresCounterparty),
+    /// поэтому обязательность проверяет функция, а не атрибут: модели этот флаг не виден.
+    /// </summary>
     [StringLength(50)]
-    public string Counterparty { get; init; } = "";
+    public string? Counterparty { get; init; }
+
+    /// <summary>Код из справочника security_portfolio: в какой портфель ложится угода.</summary>
+    [Required(ErrorMessage = "Оберіть портфель")]
+    [StringLength(50)]
+    public string Portfolio { get; init; } = "";
 
     [StringLength(500, ErrorMessage = "Коментар — не довше 500 символів")]
     public string? Comment { get; init; }

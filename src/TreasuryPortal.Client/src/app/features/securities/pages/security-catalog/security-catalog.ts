@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -21,32 +22,41 @@ import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
 import { Router } from '@angular/router';
 
+import { nameByCode } from '@core/dictionaries/dictionary.model';
 import { EmptyState } from '@shared/components/empty-state/empty-state';
 import { PageHeader } from '@shared/components/page-header/page-header';
 import { AmountPipe } from '@shared/pipes/amount.pipe';
 import { AppDatePipe } from '@shared/pipes/app-date.pipe';
 import { ListController, ListStateService } from '@shared/utils/list-controller';
 import { SecuritiesApi } from '../../data/securities.api';
-import { Security } from '../../data/securities.model';
-import { isTradable } from '../../data/security-utils';
+import { Security, SecuritySearch } from '../../data/securities.model';
 
-/** Фильтры списка, которые переживают уход в карточку и возвращение. */
+/** Последний выполненный поиск: переживает уход в карточку и возвращение. */
 @Injectable({ providedIn: 'root' })
 export class SecurityCatalogFilters {
-  readonly type = signal('');
-  readonly tradableOnly = signal(true);
+  readonly search = signal<SecuritySearch>({ type: '', currency: '', activeOnly: true });
 }
 
+/** Строка списка: бумага из внешней системы и название её типа из нашего справочника. */
+type CatalogRow = Security & { typeName: string };
+
 /**
- * Довідник цінних паперів: список из внешней системы. Щелчок по строке открывает картку.
+ * Довідник цінних паперів: поиск во внешней системе. Щелчок по строке открывает картку.
  *
- * Типы для фильтра берутся из самих данных — их перечень ведёт внешняя система, а не портал.
+ * Перечни для формы поиска (типы, валюты) и названия типов — из справочников блока в нашей базе
+ * (GET api/securities/catalog/lookups). Выбранные коды кнопка «Знайти» отправляет запросом:
+ * сервер передаёт их во внешнюю систему, и бумаги отбирает она. Поле «Фільтр» — уже по найденному,
+ * в браузере, без запроса.
+ *
+ * Справочники и бумаги грузятся независимо: не ответила база — поиск без условий всё равно
+ * работает, только с кодами вместо названий.
  */
 @Component({
   selector: 'tp-security-catalog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
+    MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -68,12 +78,27 @@ export class SecurityCatalog {
   private readonly api = inject(SecuritiesApi);
   private readonly router = inject(Router);
 
-  protected readonly filters = inject(SecurityCatalogFilters);
+  private readonly filters = inject(SecurityCatalogFilters);
+
+  // Форма поиска — с последнего поиска; применяется кнопкой «Знайти», до неё запроса нет
+  protected readonly type = signal(this.filters.search().type);
+  protected readonly currency = signal(this.filters.search().currency);
+  protected readonly activeOnly = signal(this.filters.search().activeOnly);
+
+  /** В форме есть условия, которых ещё нет в найденном. */
+  protected readonly changed = computed(() => {
+    const applied = this.filters.search();
+    return (
+      applied.type !== this.type() ||
+      applied.currency !== this.currency() ||
+      applied.activeOnly !== this.activeOnly()
+    );
+  });
 
   protected readonly columns = [
     'isin',
     'name',
-    'type',
+    'typeName',
     'issuer',
     'currency',
     'nominal',
@@ -83,29 +108,41 @@ export class SecurityCatalog {
   ] as const;
 
   private readonly securities = rxResource({
-    stream: () => this.api.getCatalog(),
+    params: () => this.filters.search(),
+    stream: ({ params }) => this.api.searchCatalog(params),
     defaultValue: [] as Security[],
   });
 
-  protected readonly isLoading = this.securities.isLoading;
+  private readonly lookups = rxResource({ stream: () => this.api.getCatalogLookups() });
+
+  /** hasValue() обязателен: у ресурса в состоянии ошибки value() бросает исключение. */
+  private readonly lookupValues = computed(() =>
+    this.lookups.hasValue() ? this.lookups.value() : undefined,
+  );
+
+  protected readonly isLoading = computed(() => this.securities.isLoading() || this.lookups.isLoading());
   protected readonly hasError = computed(() => this.securities.error() !== undefined);
 
+  /** Типы для поиска — весь справочник по названию, вместе с неактивными: бумаги таких типов остались. */
   protected readonly types = computed(() =>
-    [...new Set(this.rows().map(row => row.type))].sort((a, b) => a.localeCompare(b, 'uk')),
+    [...(this.lookupValues()?.securityTypes ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'uk')),
   );
+
+  protected readonly currencies = computed(() => this.lookupValues()?.currencies ?? []);
+
+  private readonly rows = computed<CatalogRow[]>(() => {
+    const securities = this.securities.hasValue() ? this.securities.value() : [];
+    const types = this.lookupValues()?.securityTypes;
+    return securities.map(security => ({ ...security, typeName: nameByCode(types, security.type) }));
+  });
 
   private readonly paginator = viewChild(MatPaginator);
   private readonly sort = viewChild(MatSort);
 
-  protected readonly list = new ListController<Security>(
+  protected readonly list = new ListController<CatalogRow>(
     {
       state: inject(ListStateService).get('securities-catalog'),
       searchFields: ['isin', 'name', 'issuer'],
-      filter: () => {
-        const type = this.filters.type();
-        const tradableOnly = this.filters.tradableOnly();
-        return row => (!type || row.type === type) && (!tradableOnly || isTradable(row));
-      },
     },
     this.paginator,
     this.sort,
@@ -115,12 +152,12 @@ export class SecurityCatalog {
     effect(() => this.list.rows.set(this.rows()));
   }
 
-  protected open(row: Security): void {
-    void this.router.navigate(['/securities/catalog', row.isin]);
+  /** «Знайти»: условия формы уходят запросом; тот же поиск ещё раз — перечитать с той стороны. */
+  protected search(): void {
+    this.filters.search.set({ type: this.type(), currency: this.currency(), activeOnly: this.activeOnly() });
   }
 
-  /** hasValue() обязателен: у ресурса в состоянии ошибки value() бросает исключение. */
-  private rows(): Security[] {
-    return this.securities.hasValue() ? this.securities.value() : [];
+  protected open(row: Security): void {
+    void this.router.navigate(['/securities/catalog', row.isin]);
   }
 }

@@ -1,32 +1,36 @@
 using System.Text.Json;
-using TreasuryPortal.DbCore.Models;
 using TreasuryPortal.DbCore.Models.Abstract;
+using TreasuryPortal.DbCore.Models.Dictionaries;
 
 namespace TreasuryPortal.DbCore.Repositories.Abstract;
 
 /// <summary>
-/// Простой справочник — код, название и признак «действует». Каждый справочник живёт в своей
-/// таблице со своими функциями csen.&lt;справочник&gt;_list, _save и _set_active
-/// (db/README.md, раздел 3). Общего списка справочников и доступа по имени нет: справочник —
-/// такое же свойство <see cref="UOW.Abstract.ITreasuryUow"/>, как любая сущность.
+/// Справочник. У каждого своя таблица, своя модель (общая DictionaryItemDraft у стандартных,
+/// у остальных — в папке блока, Models/Securities/Dictionaries) и свой набор функций
+/// csen.&lt;справочник&gt;_list, _create и _update (db/README.md, раздел 3). Общего списка
+/// справочников и доступа по имени нет: справочник — свойство <see cref="UOW.Abstract.ITreasuryUow"/>,
+/// как любая сущность.
 ///
-/// Удаления нет намеренно: на значение справочника ссылаются документы, поэтому его только
-/// деактивируют — из выпадающих списков оно пропадёт, а в старых документах останется.
+/// Удаления нет намеренно: на значение ссылаются документы. Справочник, значения которого
+/// выводят из употребления, — <see cref="IDeactivatableDictionaryRepository{TDraft}"/>.
 /// </summary>
-public interface IDictionaryRepository
+/// <typeparam name="TDraft">Модель значения на сохранение — своя у каждого справочника.</typeparam>
+public interface IDictionaryRepository<in TDraft>
+    where TDraft : DictionaryDraft
 {
     /// <summary>
-    /// Значения справочника: csen.&lt;справочник&gt;_list. Без includeInactive — только
-    /// действующие, для выпадающих списков; с ним — все, для экрана правки.
+    /// Значения для выбора: csen.&lt;справочник&gt;_list с пустым запросом. У деактивируемого
+    /// справочника — только действующие.
     /// </summary>
-    Task<JsonElement> GetListAsync(
-        IUserCredential user, bool includeInactive = false, CancellationToken cancellationToken = default);
+    Task<JsonElement> GetListAsync(IUserCredential user, CancellationToken cancellationToken = default);
 
-    /// <summary>Добавление (без Id) или правка значения: csen.&lt;справочник&gt;_save.</summary>
-    Task<JsonElement> SaveAsync(
-        IUserCredential user, DictionaryItemDraft item, CancellationToken cancellationToken = default);
+    /// <summary>Новое значение: csen.&lt;справочник&gt;_create. Ответ — { "res": { "result", "id" } }.</summary>
+    Task<JsonElement> CreateAsync(IUserCredential user, TDraft item, CancellationToken cancellationToken = default);
 
-    /// <summary>Деактивация значения или возврат в действующие: csen.&lt;справочник&gt;_set_active.</summary>
-    Task<JsonElement> SetActiveAsync(
-        IUserCredential user, long id, bool isActive, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Правка значения <paramref name="id"/>: csen.&lt;справочник&gt;_update. Id берётся отсюда,
+    /// а не из тела запроса, — в модели его не задать.
+    /// </summary>
+    Task<JsonElement> UpdateAsync(
+        IUserCredential user, long id, TDraft item, CancellationToken cancellationToken = default);
 }
