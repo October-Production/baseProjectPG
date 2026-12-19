@@ -12,8 +12,9 @@ import { PortfolioDialog } from './portfolio-dialog';
 
 /**
  * Вкладка «Портфелі» — образец справочника БЕЗ деактивации: нет ни колонки «Стан», ни
- * «Показати неактивні», ни кнопки деактивации. Всё это DictionaryEditorState и панель решают
- * сами — по типу endpoint'а (DictionaryEndpoint, а не DeactivatableDictionaryEndpoint).
+ * «Показати неактивні», ни кнопки деактивации. Переключатель и кнопку панель и строка убирают
+ * сами — по типу endpoint'а (DictionaryEndpoint, а не DeactivatableDictionaryEndpoint). Колонки
+ * «Стан» просто нет в списке колонок ниже: у SecurityPortfolio нет isActive.
  */
 @Component({
   selector: 'tp-portfolio-editor',
