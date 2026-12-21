@@ -9,7 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
+import { FormField, FormRoot, form } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -55,7 +55,8 @@ type CatalogRow = Security & { typeName: string };
   selector: 'tp-security-catalog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    FormsModule,
+    FormField,
+    FormRoot,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
@@ -80,18 +81,27 @@ export class SecurityCatalog {
 
   private readonly filters = inject(SecurityCatalogFilters);
 
-  // Форма поиска — с последнего поиска; применяется кнопкой «Знайти», до неё запроса нет
-  protected readonly type = signal(this.filters.search().type);
-  protected readonly currency = signal(this.filters.search().currency);
-  protected readonly activeOnly = signal(this.filters.search().activeOnly);
+  /**
+   * Условия поиска — Signal Form, открывается с последнего поиска. Отправка формы (кнопка «Знайти»)
+   * делает их найденным: условия уходят запросом, тот же поиск ещё раз — перечитать с той стороны.
+   * До «Знайти» запроса нет.
+   */
+  protected readonly criteria = form(signal<SecuritySearch>({ ...this.filters.search() }), {
+    submission: {
+      action: async field => {
+        this.filters.search.set({ ...field().value() });
+      },
+    },
+  });
 
   /** В форме есть условия, которых ещё нет в найденном. */
   protected readonly changed = computed(() => {
     const applied = this.filters.search();
+    const current = this.criteria().value();
     return (
-      applied.type !== this.type() ||
-      applied.currency !== this.currency() ||
-      applied.activeOnly !== this.activeOnly()
+      applied.type !== current.type ||
+      applied.currency !== current.currency ||
+      applied.activeOnly !== current.activeOnly
     );
   });
 
@@ -150,11 +160,6 @@ export class SecurityCatalog {
 
   constructor() {
     effect(() => this.list.rows.set(this.rows()));
-  }
-
-  /** «Знайти»: условия формы уходят запросом; тот же поиск ещё раз — перечитать с той стороны. */
-  protected search(): void {
-    this.filters.search.set({ type: this.type(), currency: this.currency(), activeOnly: this.activeOnly() });
   }
 
   protected open(row: Security): void {

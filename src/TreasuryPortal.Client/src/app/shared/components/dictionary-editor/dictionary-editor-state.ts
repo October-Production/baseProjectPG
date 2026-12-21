@@ -31,7 +31,7 @@ export interface DictionaryEditorOptions<T extends DictionaryEntry> {
   dialogWidth?: string;
   /** Право записи блока: без него экран только показывает значения. */
   canEdit: Signal<boolean>;
-  /** Поля, по которым ищет строка поиска. */
+  /** Поля, по которым ищет строка поиска (стандартный фильтр таблицы, ListController). */
   searchFields: readonly string[];
   /** Как назвать значение в вопросе о деактивации; по умолчанию — его name. */
   label?: (item: T) => string;
@@ -100,7 +100,8 @@ export class DictionaryEditorState<T extends DictionaryEntry> {
         state: createListState(),
         key: row => String(row.id),
         searchFields: options.searchFields,
-        filter: () => {
+        // Неактивные в таблицу не попадают, пока не попросили; поиск — уже среди попавших
+        include: () => {
           const showInactive = this.showInactive();
           return row => showInactive || isActiveEntry(row);
         },

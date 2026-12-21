@@ -1,6 +1,6 @@
 <h2 mat-dialog-title>Нова угода з цінним папером</h2>
 
-<form [formGroup]="form" (ngSubmit)="save()">
+<form [formRoot]="form">
   <mat-dialog-content>
     @if (isLoading()) {
       <mat-progress-bar mode="indeterminate" />
@@ -9,21 +9,19 @@
     <div class="tp-form-grid">
       <mat-form-field>
         <mat-label>Тип угоди</mat-label>
-        <mat-select formControlName="dealType">
+        <mat-select [formField]="form.dealType" (selectionChange)="applyDealType()">
           @for (item of dealTypes(); track item.id) {
             <mat-option [value]="item.code">{{ item.name }}</mat-option>
           }
         </mat-select>
-        @if (showError(form.controls.dealType, submitted())) {
-          <mat-error>Оберіть тип угоди</mat-error>
-        }
+        <mat-error>{{ fieldError(form.dealType) }}</mat-error>
       </mat-form-field>
 
       <mat-form-field class="tp-col-2">
         <mat-label>Цінний папір</mat-label>
         <input
           matInput
-          formControlName="security"
+          [formField]="form.security"
           placeholder="ISIN або назва"
           autocomplete="off"
           [matAutocomplete]="securityList"
@@ -43,49 +41,37 @@
             <mat-option disabled>Нічого не знайдено</mat-option>
           }
         </mat-autocomplete>
-        @if (showError(form.controls.security, submitted())) {
-          <mat-error>
-            {{
-              form.controls.security.hasError('notSelected')
-                ? 'Оберіть папір зі списку'
-                : 'Оберіть цінний папір'
-            }}
-          </mat-error>
-        }
+        <mat-error>{{ fieldError(form.security) }}</mat-error>
       </mat-form-field>
 
       <mat-form-field>
         <mat-label>Дата угоди</mat-label>
-        <input matInput formControlName="dealDate" [matDatepicker]="dealDatePicker" />
+        <input
+          matInput
+          [formField]="form.dealDate"
+          [matDatepicker]="dealDatePicker"
+          (dateChange)="applyDealType()"
+        />
         <mat-datepicker-toggle matIconSuffix [for]="dealDatePicker" />
         <mat-datepicker #dealDatePicker />
-        @if (showError(form.controls.dealDate, submitted())) {
-          <mat-error>Вкажіть дату угоди</mat-error>
-        }
+        <mat-error>{{ fieldError(form.dealDate) }}</mat-error>
       </mat-form-field>
 
       <mat-form-field>
         <mat-label>Дата розрахунків</mat-label>
-        <input
-          matInput
-          formControlName="settlementDate"
-          [matDatepicker]="settlementDatePicker"
-          [min]="form.controls.dealDate.value"
-        />
+        <input matInput [formField]="form.settlementDate" [matDatepicker]="settlementDatePicker" />
         <mat-datepicker-toggle matIconSuffix [for]="settlementDatePicker" />
         <mat-datepicker #settlementDatePicker />
         @if (dealType(); as type) {
           <mat-hint>T+{{ type.settlementDays }} за типом угоди</mat-hint>
         }
-        @if (showError(form.controls.settlementDate, submitted())) {
-          <mat-error>Вкажіть дату розрахунків</mat-error>
-        }
+        <mat-error>{{ fieldError(form.settlementDate) }}</mat-error>
       </mat-form-field>
 
       @if (requiresCounterparty()) {
         <mat-form-field>
           <mat-label>Контрагент</mat-label>
-          <mat-select formControlName="counterparty">
+          <mat-select [formField]="form.counterparty">
             @for (item of counterparties(); track item.id) {
               <mat-option [value]="item.code">
                 {{ item.name }}
@@ -95,73 +81,59 @@
               </mat-option>
             }
           </mat-select>
-          @if (showError(form.controls.counterparty, submitted())) {
-            <mat-error>Оберіть контрагента</mat-error>
-          }
+          <mat-error>{{ fieldError(form.counterparty) }}</mat-error>
         </mat-form-field>
       }
 
       <mat-form-field>
         <mat-label>Портфель</mat-label>
-        <mat-select formControlName="portfolio">
+        <mat-select [formField]="form.portfolio">
           @for (item of portfolios(); track item.id) {
             <mat-option [value]="item.code">
               {{ item.name }} <span class="tp-muted">· {{ item.ifrsCategory }}</span>
             </mat-option>
           }
         </mat-select>
-        @if (showError(form.controls.portfolio, submitted())) {
-          <mat-error>Оберіть портфель</mat-error>
-        }
+        <mat-error>{{ fieldError(form.portfolio) }}</mat-error>
       </mat-form-field>
 
       <mat-form-field>
         <mat-label>Кількість, шт.</mat-label>
-        <input matInput type="number" formControlName="quantity" min="1" step="1" />
-        @if (showError(form.controls.quantity, submitted())) {
-          <mat-error>Ціле число, не менше 1</mat-error>
-        }
+        <input matInput type="number" [formField]="form.quantity" step="1" />
+        <mat-error>{{ fieldError(form.quantity) }}</mat-error>
       </mat-form-field>
 
       <mat-form-field>
         <mat-label>Ціна за 1 папір</mat-label>
-        <input matInput type="number" formControlName="price" min="0" step="0.0001" />
-        @if (showError(form.controls.price, submitted())) {
-          <mat-error>Ціна має бути більшою за нуль</mat-error>
-        }
+        <input matInput type="number" [formField]="form.price" step="0.0001" />
+        <mat-error>{{ fieldError(form.price) }}</mat-error>
       </mat-form-field>
 
       <mat-form-field>
         <mat-label>Валюта</mat-label>
-        <mat-select formControlName="currency">
+        <mat-select [formField]="form.currency">
           @for (item of currencies(); track item.id) {
             <mat-option [value]="item.code">{{ item.code }} · {{ item.name }}</mat-option>
           }
         </mat-select>
-        @if (showError(form.controls.currency, submitted())) {
-          <mat-error>Оберіть валюту</mat-error>
-        }
+        <mat-error>{{ fieldError(form.currency) }}</mat-error>
       </mat-form-field>
 
       <mat-form-field class="tp-col-full">
         <mat-label>Коментар</mat-label>
-        <textarea matInput formControlName="comment" rows="2" maxlength="500"></textarea>
+        <textarea matInput [formField]="form.comment" rows="2"></textarea>
       </mat-form-field>
     </div>
-
-    @if (form.hasError('settlementBeforeDeal') && (form.controls.settlementDate.touched || submitted())) {
-      <p class="tp-error">Дата розрахунків не може бути раніше дати угоди</p>
-    }
 
     <p class="total">
       Сума угоди:
       <strong class="tp-amount">{{ amount() == null ? '—' : (amount() | amount: minorUnits()) }}</strong>
-      {{ form.controls.currency.value }}
+      {{ form.currency().value() }}
     </p>
   </mat-dialog-content>
 
   <mat-dialog-actions align="end">
-    <button matButton type="button" [disabled]="saving()" (click)="cancel()">Скасувати</button>
-    <button matButton="filled" type="submit" [disabled]="saving() || isLoading()">Створити</button>
+    <button matButton type="button" [disabled]="form().submitting()" (click)="cancel()">Скасувати</button>
+    <button matButton="filled" type="submit" [disabled]="form().submitting() || isLoading()">Створити</button>
   </mat-dialog-actions>
 </form>

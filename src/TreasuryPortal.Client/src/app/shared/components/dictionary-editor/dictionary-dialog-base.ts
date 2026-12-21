@@ -1,25 +1,30 @@
-import { inject, signal } from '@angular/core';
-import { FormGroup } from '@angular/forms';
+import { inject } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { firstValueFrom } from 'rxjs';
 
 import { DictionaryEndpoint } from '@core/dictionaries/dictionary-endpoint';
 import { DictionaryDraft, DictionaryEntry } from '@core/dictionaries/dictionary.model';
-import { markAllTouched } from '../../utils/form-utils';
+import { fieldError } from '../../utils/form-utils';
 import { DictionaryDialogData } from './dictionary-editor-state';
 
 /**
- * Общее у окон правки справочников: данные окна, «зберігаю…» и сохранение. Форма и черновик
- * у каждого справочника свои — их описывает наследник:
+ * Общее у окон правки справочников: данные окна и сохранение. Форма у каждого справочника своя —
+ * Signal Form со своей моделью и схемой проверок, а сохранять её отдаёт сюда:
  *
  *   export class CurrencyDialog extends DictionaryDialogBase<Currency, CurrencyDraft> {
  *     protected readonly endpoint = inject(SecurityDictionariesApi).currencies;
- *     protected readonly form = …;
- *     protected save(): void { this.submit(this.form, () => ({ … })); }
+ *     private readonly model = signal({ code: this.data.item?.code ?? '', … });
+ *     protected readonly form = form(this.model, p => { required(p.code, { message: '…' }); … }, {
+ *       submission: { action: this.saveDraft(() => ({ code: this.model().code.trim(), … })) },
+ *     });
  *   }
  *
- * Окно закрывается только после успешного ответа. Если база отказала (такой код уже есть,
- * запись изменил другой), окно остаётся открытым вместе с введённым, а текст ошибки показывает
- * интерсептор.
+ *   <form [formRoot]="form"> … <button type="submit" [disabled]="form().submitting()">
+ *
+ * Отправку ведёт сама форма: submit() помечает все поля тронутыми, с ошибками в полях до
+ * сохранения не доходит, а пока ждёт ответа — submitting(). Окно закрывается только после
+ * успешного ответа. Если база отказала (такой код уже есть, запись изменил другой), окно остаётся
+ * открытым вместе с введённым, а текст ошибки показывает интерсептор.
  */
 export abstract class DictionaryDialogBase<
   T extends DictionaryEntry,
@@ -29,27 +34,28 @@ export abstract class DictionaryDialogBase<
   protected readonly data = inject<TData>(MAT_DIALOG_DATA);
   protected readonly dialogRef = inject<MatDialogRef<unknown, boolean>>(MatDialogRef);
 
-  protected readonly saving = signal(false);
-
   /** Правка, а не добавление: код в форме заблокирован. */
   protected readonly isEdit = !!this.data.item;
 
+  /** Текст ошибки поля для <mat-error>. */
+  protected readonly fieldError = fieldError;
+
   protected abstract readonly endpoint: DictionaryEndpoint<T, TDraft>;
 
-  /** Черновик собирается, только если форма верна; версия записи подставляется сама. */
-  protected submit(form: FormGroup, draft: () => Omit<TDraft, 'version'>): void {
-    if (form.invalid) {
-      markAllTouched(form);
-      return;
-    }
-
-    this.saving.set(true);
-    const item = { ...draft(), version: this.data.item?.version ?? null } as TDraft;
-    this.endpoint.save(this.data.item, item).subscribe({
-      next: () => this.dialogRef.close(true),
-      // Текст ошибки уже показал интерсептор; окно остаётся открытым вместе с введённым
-      error: () => this.saving.set(false),
-    });
+  /**
+   * Сохранение — action отправки формы. Черновик собирается из модели формы уже после проверок;
+   * версия записи подставляется сама.
+   */
+  protected saveDraft(draft: () => Omit<TDraft, 'version'>): () => Promise<void> {
+    return async () => {
+      const item = { ...draft(), version: this.data.item?.version ?? null } as TDraft;
+      try {
+        await firstValueFrom(this.endpoint.save(this.data.item, item));
+        this.dialogRef.close(true);
+      } catch {
+        // Текст ошибки уже показал интерсептор; окно остаётся открытым вместе с введённым
+      }
+    };
   }
 
   protected cancel(): void {

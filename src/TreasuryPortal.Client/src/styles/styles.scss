@@ -96,6 +96,13 @@ a {
   td.tp-wrap {
     white-space: normal;
   }
+
+  // Ячейка строки *matNoDataRow — таблица пуста или поиск ничего не нашёл. Внутри tp-empty-state
+  // со своими отступами, поэтому свои у ячейки убраны
+  td.mat-no-data-cell {
+    padding: 0;
+    white-space: normal;
+  }
 }
 
 /** Числовая колонка: вправо и моноширинными цифрами. */

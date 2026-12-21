@@ -11,18 +11,12 @@
   <div class="tp-toolbar-row">
     <mat-form-field class="search">
       <mat-label>Пошук за номером, ISIN, папером, контрагентом</mat-label>
-      <input
-        matInput
-        type="search"
-        autocomplete="off"
-        [ngModel]="list.searchText()"
-        (ngModelChange)="list.searchText.set($event)"
-      />
+      <input matInput type="search" autocomplete="off" [formField]="list.search" />
       <mat-icon matSuffix>search</mat-icon>
     </mat-form-field>
 
     <span class="tp-spacer"></span>
-    <span class="tp-muted">Записів: {{ list.filtered().length }}</span>
+    <span class="tp-muted">Записів: {{ list.count() }}</span>
   </div>
 
   @if (isLoading()) {
@@ -33,10 +27,11 @@
     <table
       mat-table
       matSort
-      matSortActive="dealDate"
-      matSortDirection="desc"
       class="tp-table"
       [dataSource]="list.datasource"
+      [matSortActive]="list.state.sortActive"
+      [matSortDirection]="list.state.sortDirection"
+      (matSortChange)="list.onSortChange($event)"
     >
       <ng-container matColumnDef="number">
         <th mat-header-cell mat-sort-header *matHeaderCellDef>№</th>
@@ -109,20 +104,27 @@
 
       <tr mat-header-row *matHeaderRowDef="columns; sticky: true"></tr>
       <tr mat-row *matRowDef="let row; columns: columns" [attr.title]="row.comment || null"></tr>
-    </table>
 
-    @if (!isLoading() && list.isEmpty()) {
-      @if (hasError()) {
-        <tp-empty-state icon="cloud_off" message="Не вдалося завантажити угоди" />
-      } @else {
-        <tp-empty-state message="Угод ще немає">
-          @if (canCreate()) {
-            <button matButton type="button" (click)="create()">Створити першу угоду</button>
+      <!-- Показывать нечего: угод нет или поиск ничего не нашёл. Пока список грузится — пусто -->
+      <tr *matNoDataRow>
+        <td [attr.colspan]="columns.length">
+          @if (!isLoading()) {
+            @if (hasError()) {
+              <tp-empty-state icon="cloud_off" message="Не вдалося завантажити угоди" />
+            } @else if (list.isFiltered()) {
+              <tp-empty-state icon="search_off" message="Нічого не знайдено" />
+            } @else {
+              <tp-empty-state message="Угод ще немає">
+                @if (canCreate()) {
+                  <button matButton type="button" (click)="create()">Створити першу угоду</button>
+                }
+              </tp-empty-state>
+            }
           }
-        </tp-empty-state>
-      }
-    }
+        </td>
+      </tr>
+    </table>
   </div>
 
-  <mat-paginator showFirstLastButtons (page)="list.onPage($event)" />
+  <mat-paginator showFirstLastButtons [pageSize]="list.state.pageSize" (page)="list.onPage($event)" />
 </div>

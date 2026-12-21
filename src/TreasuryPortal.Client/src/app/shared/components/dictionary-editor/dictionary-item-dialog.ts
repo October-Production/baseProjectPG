@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { FormField, FormRoot, disabled, form, maxLength, required } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -26,35 +26,31 @@ export interface DictionaryItemDialogData extends DictionaryDialogData<Dictionar
 @Component({
   selector: 'tp-dictionary-item-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule],
+  imports: [FormField, FormRoot, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule],
   template: `
     <h2 mat-dialog-title>{{ isEdit ? 'Зміна' : 'Нове значення' }} · {{ data.itemTitle }}</h2>
 
-    <form [formGroup]="form" (ngSubmit)="save()">
+    <form [formRoot]="form">
       <mat-dialog-content class="tp-form-stack">
         <mat-form-field>
           <mat-label>Код</mat-label>
-          <input matInput formControlName="code" maxlength="50" autocomplete="off" />
+          <input matInput [formField]="form.code" autocomplete="off" />
           @if (isEdit) {
             <mat-hint>Код не змінюється: виправляють новим значенням</mat-hint>
           }
-          @if (form.controls.code.hasError('required')) {
-            <mat-error>Вкажіть код</mat-error>
-          }
+          <mat-error>{{ fieldError(form.code) }}</mat-error>
         </mat-form-field>
 
         <mat-form-field>
           <mat-label>Назва</mat-label>
-          <input matInput formControlName="name" maxlength="250" autocomplete="off" />
-          @if (form.controls.name.hasError('required')) {
-            <mat-error>Вкажіть назву</mat-error>
-          }
+          <input matInput [formField]="form.name" autocomplete="off" />
+          <mat-error>{{ fieldError(form.name) }}</mat-error>
         </mat-form-field>
       </mat-dialog-content>
 
       <mat-dialog-actions align="end">
-        <button matButton type="button" [disabled]="saving()" (click)="cancel()">Скасувати</button>
-        <button matButton="filled" type="submit" [disabled]="saving()">Зберегти</button>
+        <button matButton type="button" [disabled]="form().submitting()" (click)="cancel()">Скасувати</button>
+        <button matButton="filled" type="submit" [disabled]="form().submitting()">Зберегти</button>
       </mat-dialog-actions>
     </form>
   `,
@@ -66,18 +62,27 @@ export class DictionaryItemDialog extends DictionaryDialogBase<
 > {
   protected readonly endpoint = this.data.endpoint;
 
-  protected readonly form = inject(NonNullableFormBuilder).group({
-    code: [
-      { value: this.data.item?.code ?? '', disabled: this.isEdit },
-      [Validators.required, Validators.maxLength(50)],
-    ],
-    name: [this.data.item?.name ?? '', [Validators.required, Validators.maxLength(250)]],
+  private readonly model = signal({
+    code: this.data.item?.code ?? '',
+    name: this.data.item?.name ?? '',
   });
 
-  protected save(): void {
-    this.submit(this.form, () => {
-      const value = this.form.getRawValue();
-      return { code: value.code.trim(), name: value.name.trim() };
-    });
-  }
+  protected readonly form = form(
+    this.model,
+    p => {
+      disabled(p.code, () => this.isEdit);
+      required(p.code, { message: 'Вкажіть код' });
+      maxLength(p.code, 50);
+      required(p.name, { message: 'Вкажіть назву' });
+      maxLength(p.name, 250);
+    },
+    {
+      submission: {
+        action: this.saveDraft(() => ({
+          code: this.model().code.trim(),
+          name: this.model().name.trim(),
+        })),
+      },
+    },
+  );
 }

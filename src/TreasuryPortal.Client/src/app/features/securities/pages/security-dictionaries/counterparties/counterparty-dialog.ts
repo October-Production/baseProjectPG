@@ -1,6 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { FormField, FormRoot, disabled, form, maxLength, pattern, required } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialogModule } from '@angular/material/dialog';
@@ -11,9 +10,6 @@ import { DictionaryDialogBase } from '@shared/components/dictionary-editor/dicti
 import { Counterparty, CounterpartyDraft } from '../../../data/security-dictionaries.model';
 import { SecurityDictionariesApi } from '../../../data/security-dictionaries.api';
 
-/** Код ЄДРПОУ — 8 цифр. */
-const EDRPOU = Validators.pattern(/^\d{8}$/);
-
 /**
  * Контрагент: добавление и правка. Своё правило справочника — у резидента обязателен ЄДРПОУ;
  * то же проверяют CounterpartyDraft на сервере и ограничение таблицы в базе.
@@ -22,7 +18,8 @@ const EDRPOU = Validators.pattern(/^\d{8}$/);
   selector: 'tp-counterparty-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
+    FormField,
+    FormRoot,
     MatButtonModule,
     MatCheckboxModule,
     MatDialogModule,
@@ -32,48 +29,38 @@ const EDRPOU = Validators.pattern(/^\d{8}$/);
   template: `
     <h2 mat-dialog-title>{{ isEdit ? 'Зміна' : 'Нове значення' }} · Контрагент</h2>
 
-    <form [formGroup]="form" (ngSubmit)="save()">
+    <form [formRoot]="form">
       <mat-dialog-content class="tp-form-stack">
         <mat-form-field>
           <mat-label>Код</mat-label>
-          <input matInput formControlName="code" maxlength="20" autocomplete="off" />
+          <input matInput [formField]="form.code" autocomplete="off" />
           @if (isEdit) {
             <mat-hint>Код не змінюється</mat-hint>
           }
-          @if (form.controls.code.hasError('required')) {
-            <mat-error>Вкажіть код</mat-error>
-          } @else if (form.controls.code.hasError('pattern')) {
-            <mat-error>Латинські літери, цифри або _</mat-error>
-          }
+          <mat-error>{{ fieldError(form.code) }}</mat-error>
         </mat-form-field>
 
         <mat-form-field>
           <mat-label>Назва</mat-label>
-          <input matInput formControlName="name" maxlength="250" autocomplete="off" />
-          @if (form.controls.name.hasError('required')) {
-            <mat-error>Вкажіть назву</mat-error>
-          }
+          <input matInput [formField]="form.name" autocomplete="off" />
+          <mat-error>{{ fieldError(form.name) }}</mat-error>
         </mat-form-field>
 
-        <mat-checkbox formControlName="isResident">Резидент України</mat-checkbox>
+        <mat-checkbox [formField]="form.isResident">Резидент України</mat-checkbox>
 
         <mat-form-field>
           <mat-label>Код ЄДРПОУ</mat-label>
-          <input matInput formControlName="edrpou" maxlength="8" inputmode="numeric" autocomplete="off" />
-          @if (!form.controls.isResident.value) {
+          <input matInput [formField]="form.edrpou" inputmode="numeric" autocomplete="off" />
+          @if (!form.isResident().value()) {
             <mat-hint>У нерезидента може не бути</mat-hint>
           }
-          @if (form.controls.edrpou.hasError('required')) {
-            <mat-error>Для резидента вкажіть код ЄДРПОУ</mat-error>
-          } @else if (form.controls.edrpou.hasError('pattern')) {
-            <mat-error>8 цифр</mat-error>
-          }
+          <mat-error>{{ fieldError(form.edrpou) }}</mat-error>
         </mat-form-field>
       </mat-dialog-content>
 
       <mat-dialog-actions align="end">
-        <button matButton type="button" [disabled]="saving()" (click)="cancel()">Скасувати</button>
-        <button matButton="filled" type="submit" [disabled]="saving()">Зберегти</button>
+        <button matButton type="button" [disabled]="form().submitting()" (click)="cancel()">Скасувати</button>
+        <button matButton="filled" type="submit" [disabled]="form().submitting()">Зберегти</button>
       </mat-dialog-actions>
     </form>
   `,
@@ -81,38 +68,44 @@ const EDRPOU = Validators.pattern(/^\d{8}$/);
 export class CounterpartyDialog extends DictionaryDialogBase<Counterparty, CounterpartyDraft> {
   protected readonly endpoint = inject(SecurityDictionariesApi).counterparties;
 
-  protected readonly form = inject(NonNullableFormBuilder).group({
-    code: [
-      { value: this.data.item?.code ?? '', disabled: this.isEdit },
-      [Validators.required, Validators.pattern(/^[A-Za-z0-9_]{1,20}$/)],
-    ],
-    name: [this.data.item?.name ?? '', [Validators.required, Validators.maxLength(250)]],
-    isResident: [this.data.item?.isResident ?? true],
-    edrpou: [this.data.item?.edrpou ?? ''],
+  private readonly model = signal({
+    code: this.data.item?.code ?? '',
+    name: this.data.item?.name ?? '',
+    isResident: this.data.item?.isResident ?? true,
+    edrpou: this.data.item?.edrpou ?? '',
   });
 
-  constructor() {
-    super();
+  protected readonly form = form(
+    this.model,
+    p => {
+      disabled(p.code, () => this.isEdit);
+      required(p.code, { message: 'Вкажіть код' });
+      maxLength(p.code, 20);
+      pattern(p.code, /^[A-Za-z0-9_]{1,20}$/, { message: 'Латинські літери, цифри або _' });
 
-    // ЄДРПОУ обязателен, пока стоит «Резидент»: правила поля меняются вместе с флагом
-    const { isResident, edrpou } = this.form.controls;
-    const applyResident = (resident: boolean): void => {
-      edrpou.setValidators(resident ? [Validators.required, EDRPOU] : [EDRPOU]);
-      edrpou.updateValueAndValidity();
-    };
-    applyResident(isResident.value);
-    isResident.valueChanges.pipe(takeUntilDestroyed()).subscribe(applyResident);
-  }
+      required(p.name, { message: 'Вкажіть назву' });
+      maxLength(p.name, 250);
 
-  protected save(): void {
-    this.submit(this.form, () => {
-      const value = this.form.getRawValue();
-      return {
-        code: value.code.trim().toUpperCase(),
-        name: value.name.trim(),
-        edrpou: value.edrpou.trim() || null,
-        isResident: value.isResident,
-      };
-    });
-  }
+      // ЄДРПОУ обязателен, пока стоит «Резидент»: правило читает флаг и меняется вместе с ним
+      required(p.edrpou, {
+        message: 'Для резидента вкажіть код ЄДРПОУ',
+        when: ({ valueOf }) => valueOf(p.isResident),
+      });
+      maxLength(p.edrpou, 8);
+      pattern(p.edrpou, /^\d{8}$/, { message: '8 цифр' });
+    },
+    {
+      submission: {
+        action: this.saveDraft(() => {
+          const value = this.model();
+          return {
+            code: value.code.trim().toUpperCase(),
+            name: value.name.trim(),
+            edrpou: value.edrpou.trim() || null,
+            isResident: value.isResident,
+          };
+        }),
+      },
+    },
+  );
 }

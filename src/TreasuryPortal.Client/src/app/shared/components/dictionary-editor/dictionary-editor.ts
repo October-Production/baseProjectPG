@@ -7,6 +7,7 @@ import { DeactivatableDictionaryEndpoint } from '@core/dictionaries/dictionary-e
 import { DictionaryItem, DictionaryItemDraft } from '@core/dictionaries/dictionary.model';
 import { DictionaryEditorState } from './dictionary-editor-state';
 import { DictionaryItemDialog, DictionaryItemDialogData } from './dictionary-item-dialog';
+import { DictionaryNoData } from './dictionary-no-data';
 import { DictionaryPanel } from './dictionary-panel';
 import { DictionaryRowActions } from './dictionary-row-actions';
 import { DictionaryStatus } from './dictionary-status';
@@ -32,6 +33,7 @@ import { DictionaryStatus } from './dictionary-status';
     MatTableModule,
     DictionaryPanel,
     DictionaryRowActions,
+    DictionaryNoData,
     DictionaryStatus,
   ],
   template: `
@@ -61,6 +63,9 @@ import { DictionaryStatus } from './dictionary-status';
 
         <tr mat-header-row *matHeaderRowDef="columns(); sticky: true"></tr>
         <tr mat-row [class.tp-row-inactive]="!row.isActive" *matRowDef="let row; columns: columns()"></tr>
+        <tr *matNoDataRow>
+          <td [attr.colspan]="columns().length"><tp-dictionary-no-data [state]="editor" /></td>
+        </tr>
       </table>
 
       <mat-paginator showFirstLastButtons (page)="editor.list.onPage($event)" />

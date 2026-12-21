@@ -4,6 +4,7 @@ import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
 
 import { DictionaryEditorState } from '@shared/components/dictionary-editor/dictionary-editor-state';
+import { DictionaryNoData } from '@shared/components/dictionary-editor/dictionary-no-data';
 import { DictionaryPanel } from '@shared/components/dictionary-editor/dictionary-panel';
 import { DictionaryRowActions } from '@shared/components/dictionary-editor/dictionary-row-actions';
 import { ifrsCategoryLabel, SecurityPortfolio } from '../../../data/security-dictionaries.model';
@@ -19,7 +20,14 @@ import { PortfolioDialog } from './portfolio-dialog';
 @Component({
   selector: 'tp-portfolio-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatPaginatorModule, MatSortModule, MatTableModule, DictionaryPanel, DictionaryRowActions],
+  imports: [
+    MatPaginatorModule,
+    MatSortModule,
+    MatTableModule,
+    DictionaryNoData,
+    DictionaryPanel,
+    DictionaryRowActions,
+  ],
   template: `
     <tp-dictionary-panel [state]="editor">
       <table mat-table matSort class="tp-table" [dataSource]="editor.list.datasource">
@@ -50,6 +58,9 @@ import { PortfolioDialog } from './portfolio-dialog';
 
         <tr mat-header-row *matHeaderRowDef="columns(); sticky: true"></tr>
         <tr mat-row *matRowDef="let row; columns: columns()"></tr>
+        <tr *matNoDataRow>
+          <td [attr.colspan]="columns().length"><tp-dictionary-no-data [state]="editor" /></td>
+        </tr>
       </table>
 
       <mat-paginator showFirstLastButtons (page)="editor.list.onPage($event)" />

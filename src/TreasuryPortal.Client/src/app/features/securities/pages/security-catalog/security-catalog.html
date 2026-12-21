@@ -4,10 +4,11 @@
     subtitle="Пошук виконує зовнішня система; переліки типів і валют — з довідників порталу"
   />
 
-  <div class="tp-toolbar-row">
+  <!-- Условия поиска во внешней системе: отправка формы — кнопка «Знайти» -->
+  <form class="tp-toolbar-row" [formRoot]="criteria">
     <mat-form-field class="type">
       <mat-label>Тип</mat-label>
-      <mat-select [ngModel]="type()" (ngModelChange)="type.set($event)">
+      <mat-select [formField]="criteria.type">
         <mat-option value="">Усі типи</mat-option>
         @for (type of types(); track type.id) {
           <mat-option [value]="type.code">{{ type.name }}</mat-option>
@@ -17,7 +18,7 @@
 
     <mat-form-field class="currency">
       <mat-label>Валюта</mat-label>
-      <mat-select [ngModel]="currency()" (ngModelChange)="currency.set($event)">
+      <mat-select [formField]="criteria.currency">
         <mat-option value="">Усі валюти</mat-option>
         @for (currency of currencies(); track currency.id) {
           <mat-option [value]="currency.code">{{ currency.code }} · {{ currency.name }}</mat-option>
@@ -25,34 +26,26 @@
       </mat-select>
     </mat-form-field>
 
-    <mat-slide-toggle [checked]="activeOnly()" (change)="activeOnly.set($event.checked)">
-      Тільки в обігу
-    </mat-slide-toggle>
+    <mat-slide-toggle [formField]="criteria.activeOnly">Тільки в обігу</mat-slide-toggle>
 
-    <button matButton="filled" type="button" [disabled]="isLoading()" (click)="search()">
+    <button matButton="filled" type="submit" [disabled]="isLoading()">
       <mat-icon>search</mat-icon>
       Знайти
     </button>
     @if (changed()) {
       <span class="tp-muted">Умови змінено — натисніть «Знайти»</span>
     }
-  </div>
+  </form>
 
   <div class="tp-toolbar-row">
     <mat-form-field class="search">
       <mat-label>Фільтр знайденого: ISIN, назва, емітент</mat-label>
-      <input
-        matInput
-        type="search"
-        autocomplete="off"
-        [ngModel]="list.searchText()"
-        (ngModelChange)="list.searchText.set($event)"
-      />
+      <input matInput type="search" autocomplete="off" [formField]="list.search" />
       <mat-icon matSuffix>filter_list</mat-icon>
     </mat-form-field>
 
     <span class="tp-spacer"></span>
-    <span class="tp-muted">Записів: {{ list.filtered().length }}</span>
+    <span class="tp-muted">Записів: {{ list.count() }}</span>
   </div>
 
   @if (isLoading()) {
@@ -60,7 +53,15 @@
   }
 
   <div class="tp-table-wrap">
-    <table mat-table matSort class="tp-table" [dataSource]="list.datasource">
+    <table
+      mat-table
+      matSort
+      class="tp-table"
+      [dataSource]="list.datasource"
+      [matSortActive]="list.state.sortActive"
+      [matSortDirection]="list.state.sortDirection"
+      (matSortChange)="list.onSortChange($event)"
+    >
       <ng-container matColumnDef="isin">
         <th mat-header-cell mat-sort-header *matHeaderCellDef>ISIN</th>
         <td mat-cell class="tp-mono" *matCellDef="let row">{{ row.isin }}</td>
@@ -117,16 +118,23 @@
         (click)="open(row)"
         (keydown.enter)="open(row)"
       ></tr>
-    </table>
 
-    @if (!isLoading() && list.isEmpty()) {
-      @if (hasError()) {
-        <tp-empty-state icon="cloud_off" message="Не вдалося отримати довідник із зовнішньої системи" />
-      } @else {
-        <tp-empty-state message="Нічого не знайдено за цими умовами" />
-      }
-    }
+      <!-- Показывать нечего: внешняя система ничего не нашла или фильтр всё отсеял -->
+      <tr *matNoDataRow>
+        <td [attr.colspan]="columns.length">
+          @if (!isLoading()) {
+            @if (hasError()) {
+              <tp-empty-state icon="cloud_off" message="Не вдалося отримати довідник із зовнішньої системи" />
+            } @else if (list.isFiltered()) {
+              <tp-empty-state icon="search_off" message="Серед знайденого фільтр нічого не залишив" />
+            } @else {
+              <tp-empty-state message="Нічого не знайдено за цими умовами" />
+            }
+          }
+        </td>
+      </tr>
+    </table>
   </div>
 
-  <mat-paginator showFirstLastButtons (page)="list.onPage($event)" />
+  <mat-paginator showFirstLastButtons [pageSize]="list.state.pageSize" (page)="list.onPage($event)" />
 </div>

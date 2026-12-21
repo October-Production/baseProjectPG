@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, viewChild } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
+import { FormField } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -37,7 +37,7 @@ import { DealCreateDialog } from '../../dialogs/deal-create-dialog/deal-create-d
   selector: 'tp-deal-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    FormsModule,
+    FormField,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
@@ -90,7 +90,11 @@ export class DealList {
 
   protected readonly list = new ListController<SecurityDeal>(
     {
-      state: inject(ListStateService).get('securities-deals'),
+      // При первом заходе — новые угоды сверху; дальше — как оставил пользователь
+      state: inject(ListStateService).get('securities-deals', {
+        sortActive: 'dealDate',
+        sortDirection: 'desc',
+      }),
       searchFields: [
         'number',
         'isin',

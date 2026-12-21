@@ -4,6 +4,7 @@ import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
 
 import { DictionaryEditorState } from '@shared/components/dictionary-editor/dictionary-editor-state';
+import { DictionaryNoData } from '@shared/components/dictionary-editor/dictionary-no-data';
 import { DictionaryPanel } from '@shared/components/dictionary-editor/dictionary-panel';
 import { DictionaryRowActions } from '@shared/components/dictionary-editor/dictionary-row-actions';
 import { DictionaryStatus } from '@shared/components/dictionary-editor/dictionary-status';
@@ -22,6 +23,7 @@ import { CounterpartyDialog } from './counterparty-dialog';
     MatTableModule,
     DictionaryPanel,
     DictionaryRowActions,
+    DictionaryNoData,
     DictionaryStatus,
     YesNoPipe,
   ],
@@ -62,6 +64,9 @@ import { CounterpartyDialog } from './counterparty-dialog';
 
         <tr mat-header-row *matHeaderRowDef="columns(); sticky: true"></tr>
         <tr mat-row [class.tp-row-inactive]="!row.isActive" *matRowDef="let row; columns: columns()"></tr>
+        <tr *matNoDataRow>
+          <td [attr.colspan]="columns().length"><tp-dictionary-no-data [state]="editor" /></td>
+        </tr>
       </table>
 
       <mat-paginator showFirstLastButtons (page)="editor.list.onPage($event)" />
