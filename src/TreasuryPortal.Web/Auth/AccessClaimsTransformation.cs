@@ -37,6 +37,12 @@ public sealed class AccessClaimsTransformation(
         {
             access = await directory.GetAccessAsync(credential, httpContext?.RequestAborted ?? default);
         }
+        catch (OperationCanceledException) when (httpContext?.RequestAborted.IsCancellationRequested == true)
+        {
+            // Клиент ушёл, не дождавшись ответа: выдача прав тут ни при чём, она доработает
+            // и попадёт в кэш для следующих запросов, а этому ответ уже не нужен
+            access = new AccessResult([], [], FromDev: false);
+        }
         catch (Exception ex)
         {
             // База недоступна — пользователь входит без ролей и увидит «нет доступа»,

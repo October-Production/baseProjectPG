@@ -14,8 +14,8 @@ public sealed class UserCredential : IUserCredential
     public string? FullName { get; }
     public string? Mail { get; }
     public IReadOnlyList<string> Groups { get; } = [];
-    public IReadOnlyList<string> Roles { get; private set; } = [];
-    public IReadOnlyList<string> Permissions { get; private set; } = [];
+    public IReadOnlyList<string> Roles { get; } = [];
+    public IReadOnlyList<string> Permissions { get; } = [];
 
     /// <summary>Из Windows-идентичности: имя, домен и имена групп берутся из токена и AD.</summary>
     public UserCredential(ClaimsPrincipal claims, string? host, bool readGroups = true, bool readProfile = true)
@@ -50,11 +50,24 @@ public sealed class UserCredential : IUserCredential
         }
     }
 
-    /// <summary>
-    /// Роли, выданные базой. Заполняются до запроса прав: функция выдачи прав получает
-    /// пользователя целиком, вместе с уже известными ролями.
-    /// </summary>
-    public void SetRoles(IReadOnlyList<string> roles) => Roles = roles ?? [];
+    private UserCredential(UserCredential source, IReadOnlyList<string> roles, IReadOnlyList<string> permissions)
+    {
+        Name = source.Name;
+        Login = source.Login;
+        DomainName = source.DomainName;
+        Host = source.Host;
+        FullName = source.FullName;
+        Mail = source.Mail;
+        Groups = source.Groups;
+        Roles = roles;
+        Permissions = permissions;
+    }
 
-    public void SetPermissions(IReadOnlyList<string> permissions) => Permissions = permissions ?? [];
+    /// <summary>
+    /// Тот же пользователь с выданными ролями и правами — новым объектом. Сам объект не меняется:
+    /// он закэширован и общий для параллельных запросов, а у каждого запроса доступ свой —
+    /// тот, с которым его пустил портал.
+    /// </summary>
+    public UserCredential WithAccess(IReadOnlyList<string>? roles, IReadOnlyList<string>? permissions) =>
+        new(this, roles ?? [], permissions ?? []);
 }

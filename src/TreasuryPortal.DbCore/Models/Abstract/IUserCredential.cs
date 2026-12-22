@@ -35,11 +35,14 @@ public interface IUserCredential
     [JsonPropertyName("groups")]
     IReadOnlyList<string> Groups { get; }
 
-    /// <summary>Роли, которые уже выдала база. Пустые, пока их не запросили.</summary>
+    /// <summary>
+    /// Роли, с которыми портал пустил запрос: выданные базой, а при отладке с Auth:Dev — подменённые.
+    /// Пустые, пока выдачу не запросили, и у пользователя, собранного по имени.
+    /// </summary>
     [JsonPropertyName("roles")]
     IReadOnlyList<string> Roles { get; }
 
-    /// <summary>Права, которые уже выдала база. Пустые, пока их не запросили.</summary>
+    /// <summary>Права, с которыми портал пустил запрос, — так же, как <see cref="Roles"/>.</summary>
     [JsonPropertyName("permissions")]
     IReadOnlyList<string> Permissions { get; }
 }

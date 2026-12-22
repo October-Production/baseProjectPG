@@ -27,12 +27,12 @@ internal sealed class AuthorizationRepository(PgDataSource dataSource, ISystemLo
     public async Task<UserAccess> GetUserAccessAsync(
         IUserCredential user, CancellationToken cancellationToken = default)
     {
-        // Сначала роли: функция выдачи прав получает пользователя уже с ними
+        // Сначала роли: функция выдачи прав получает пользователя уже с ними. Копией, а не
+        // правкой самого user: он закэширован и общий для параллельных запросов
         var roles = await GetRolesAsync(user, cancellationToken);
-        (user as UserCredential)?.SetRoles(roles);
+        var withRoles = user is UserCredential credential ? credential.WithAccess(roles, user.Permissions) : user;
 
-        var permissions = await GetPermissionsAsync(user, cancellationToken);
-        (user as UserCredential)?.SetPermissions(permissions);
+        var permissions = await GetPermissionsAsync(withRoles, cancellationToken);
 
         return new UserAccess(roles, permissions);
     }

@@ -26,25 +26,33 @@ public sealed class UserDirectory(
     IHostEnvironment environment,
     ILogger<UserDirectory> logger)
 {
-    /// <summary>Учётные данные запроса: имя, домен, машина и имена AD-групп.</summary>
+    /// <summary>
+    /// Учётные данные запроса: имя, домен, машина и имена AD-групп. Если запрос уже прошёл
+    /// <see cref="AccessClaimsTransformation"/>, к ним добавлены роли и права, с которыми портал его
+    /// пустил, — из базы или из подмены Auth:Dev. Ровно они и уходят в user_data каждой функции.
+    /// </summary>
     public IUserCredential GetCredential(ClaimsPrincipal principal, HttpContext? httpContext)
     {
-        var host = hostResolver.Resolve(httpContext?.Connection);
-        var name = principal.Identity?.Name ?? "";
-        var key = $"credential:{name}|{host}";
+        var credential = GetDomainCredential(principal, httpContext);
 
-        if (cache.TryGetValue<IUserCredential>(key, out var cached) && cached is not null)
-        {
-            return cached;
-        }
+        // Доступ берётся из принципала этого запроса, а не из кэша: так он совпадает с тем,
+        // что проверили политики, и не зависит от того, чья запись в кэше старше
+        var access = principal.Identities.FirstOrDefault(
+            identity => identity.AuthenticationType == AccessClaimsTransformation.IdentityType);
 
-        // Внутри AdHelper имена групп и профиль уже кэшируются на весь процесс,
-        // здесь кэшируется сам готовый объект — чтобы не собирать его на каждый запрос
-        var credential = new UserCredential(principal, host);
-        return Cache(key, credential);
+        return access is null
+            ? credential
+            : credential.WithAccess(ClaimValues(access, access.RoleClaimType), ClaimValues(access, AppClaimTypes.Permission));
     }
 
-    /// <summary>Роли и права пользователя. Один поход в базу на пользователя за окно кэша.</summary>
+    /// <summary>
+    /// Роли и права пользователя. Один поход в базу на пользователя за окно кэша.
+    ///
+    /// Поход общий для всех запросов пользователя, поэтому токен отмены запроса, который его
+    /// начал, в него не передаётся: иначе оборванный запрос оставил бы в кэше отменённый поход,
+    /// и до конца окна пользователь входил бы без ролей. Токен вызывающего прерывает только
+    /// его собственное ожидание.
+    /// </summary>
     public Task<AccessResult> GetAccessAsync(IUserCredential user, CancellationToken cancellationToken = default)
     {
         if (GetDevAccess() is { } dev)
@@ -55,29 +63,29 @@ public sealed class UserDirectory(
         var key = $"access:{user.Name}";
         if (cache.TryGetValue<Task<AccessResult>>(key, out var cached) && cached is not null)
         {
-            return cached;
+            return cached.WaitAsync(cancellationToken);
         }
 
-        var pending = LoadAccessAsync(user, cancellationToken);
+        var pending = LoadAccessAsync(user);
 
         var seconds = settings.Store.AccessCacheSeconds;
         if (seconds > 0)
         {
             cache.Set(key, pending, TimeSpan.FromSeconds(seconds));
 
-            // Сорванный запрос не должен остаться в кэше: иначе одна заминка закрывает
-            // пользователю доступ на всё время жизни записи
+            // Неудачный поход — упавший или отменённый — не должен остаться в кэше: иначе одна
+            // заминка закрывает пользователю доступ на всё время жизни записи
             _ = pending.ContinueWith(
                 _ => cache.Remove(key),
                 CancellationToken.None,
-                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                TaskContinuationOptions.NotOnRanToCompletion | TaskContinuationOptions.ExecuteSynchronously,
                 TaskScheduler.Default);
         }
 
-        return pending;
+        return pending.WaitAsync(cancellationToken);
     }
 
-    private async Task<AccessResult> LoadAccessAsync(IUserCredential user, CancellationToken cancellationToken)
+    private async Task<AccessResult> LoadAccessAsync(IUserCredential user)
     {
         // Отпускаем вызывающий поток: эта задача кладётся в кэш и её ждут все параллельные запросы
         await Task.Yield();
@@ -85,8 +93,9 @@ public sealed class UserDirectory(
         try
         {
             // PostgreSQL отдаёт сразу все выданные роли и права — перебирать их по одному,
-            // как это делала версия под MS SQL, больше не нужно
-            var access = await uow.Authorization.GetUserAccessAsync(user, cancellationToken);
+            // как это делала версия под MS SQL, больше не нужно. Без токена запроса
+            // (см. GetAccessAsync): зависнуть не дадут тайм-ауты подключения и команды
+            var access = await uow.Authorization.GetUserAccessAsync(user);
 
             return new AccessResult(access.Roles, access.Permissions, FromDev: false);
         }
@@ -112,8 +121,22 @@ public sealed class UserDirectory(
         return new AccessResult(dev.Roles, permissions, FromDev: true);
     }
 
-    private IUserCredential Cache(string key, IUserCredential credential)
+    /// <summary>Доменная часть пользователя, без ролей и прав: собирается раз за окно кэша.</summary>
+    private UserCredential GetDomainCredential(ClaimsPrincipal principal, HttpContext? httpContext)
     {
+        var host = hostResolver.Resolve(httpContext?.Connection);
+        var name = principal.Identity?.Name ?? "";
+        var key = $"credential:{name}|{host}";
+
+        if (cache.TryGetValue<UserCredential>(key, out var cached) && cached is not null)
+        {
+            return cached;
+        }
+
+        // Внутри AdHelper имена групп и профиль уже кэшируются на весь процесс,
+        // здесь кэшируется сам готовый объект — чтобы не собирать его на каждый запрос
+        var credential = new UserCredential(principal, host);
+
         var seconds = settings.Store.AccessCacheSeconds;
         if (seconds > 0)
         {
@@ -122,6 +145,9 @@ public sealed class UserDirectory(
 
         return credential;
     }
+
+    private static string[] ClaimValues(ClaimsIdentity identity, string type) =>
+        [.. identity.FindAll(type).Select(claim => claim.Value).Distinct(StringComparer.Ordinal)];
 }
 
 /// <param name="FromDev">true — выдача подменена секцией Auth:Dev, в базу не ходили.</param>
