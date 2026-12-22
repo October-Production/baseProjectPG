@@ -75,6 +75,12 @@ internal sealed class FakeSecuritiesService : ISecuritiesService
         string isin, string name, string type, string issuer, string issuerCode, string currency,
         decimal nominal, decimal rate, DateOnly issueDate, DateOnly maturityDate, int couponsPerYear, long issueVolume)
     {
+        // При 0 купонов шаг не посчитать, а больше 12 дают шаг 0 месяцев, и цикл ниже не кончится
+        if (couponsPerYear is < 1 or > 12)
+        {
+            throw new ArgumentOutOfRangeException(nameof(couponsPerYear), couponsPerYear, "Купонов в году — от 1 до 12");
+        }
+
         var step = 12 / couponsPerYear;
         var amount = Math.Round(nominal * rate / 100m / couponsPerYear, 2);
 
