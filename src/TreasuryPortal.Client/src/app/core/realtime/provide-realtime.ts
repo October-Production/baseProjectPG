@@ -1,5 +1,5 @@
 import { EnvironmentProviders, inject, provideAppInitializer } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { EMPTY, catchError, switchMap } from 'rxjs';
 
 import { Auth } from '@core/auth/auth';
 import { Realtime } from './realtime.service';
@@ -19,10 +19,14 @@ export function provideRealtime(): EnvironmentProviders {
     const auth = inject(Auth);
     const realtime = inject(Realtime);
 
-    void firstValueFrom(auth.ready())
-      .then(() => realtime.start())
-      .catch(() => undefined);
-
-    return undefined;
+    // Поток не возвращаем, иначе Angular ждал бы подключения к хабу. start() — промис
+    // (так устроен SignalR), switchMap принимает его как есть
+    auth
+      .ready()
+      .pipe(
+        switchMap(() => realtime.start()),
+        catchError(() => EMPTY),
+      )
+      .subscribe();
   });
 }

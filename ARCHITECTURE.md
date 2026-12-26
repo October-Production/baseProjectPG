@@ -690,6 +690,13 @@ src/
   из `shared/utils/form-utils.ts`. Reactive Forms и `ngModel` в проекте не используются.
 * **Чтение данных — ресурсы**: `rxResource` поверх методов `data/<имя>.api.ts` — загрузка,
   ошибка и перечитывание (`reload()`) сигналами. Сохранение — обычный запрос из `action` формы.
+* **RxJS или `async/await`.** Интерсепторы, guard'ы и инициализаторы `provideAppInitializer` —
+  потоки RxJS, без перевода в промис: Angular принимает их потоком и дожидается сам. Поток и
+  у общего прогрева `Auth.ready()`, которого они ждут. `async/await` — только у разового действия
+  пользователя: `action` формы (Signal Forms требуют от него промис), подтверждение, включение
+  и выключение записи. Запрос там ждут через `await firstValueFrom(…)`, и цепочка «подтвердить →
+  сохранить → перечитать» читается сверху вниз. Промис библиотеки (`start()` у SignalR)
+  встраивают в поток через `switchMap`.
 * **Списки — `MatTableDataSource`** со стандартными средствами Material: фильтр (`filter`
   и `filterPredicate`), `MatSort`, `MatPaginator`. Связку с сигналами держит `ListController`
   (`shared/utils/list-controller.ts`), пустую таблицу и «нічого не знайдено» показывает строка

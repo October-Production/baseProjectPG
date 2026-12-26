@@ -1,5 +1,5 @@
 import { EnvironmentProviders, inject, provideAppInitializer } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { EMPTY, catchError } from 'rxjs';
 
 import { Auth } from './auth';
 
@@ -8,13 +8,13 @@ import { Auth } from './auth';
  * Начальная навигация (guard'ы, resolver'ы, компоненты) стартует после инициализаторов, поэтому
  * к первому рендеру роли и права уже известны и экран не моргает «нет доступа».
  *
+ * Инициализатор — поток: Angular сам ждёт его завершения, переводить в промис не нужно.
  * Упавший прогрев старт не валит: guard'ы повторят его и при неудаче отправят на /auth-error.
  */
 export function provideAuth(): EnvironmentProviders {
   return provideAppInitializer(() =>
-    firstValueFrom(inject(Auth).ready()).then(
-      () => undefined,
-      () => undefined,
-    ),
+    inject(Auth)
+      .ready()
+      .pipe(catchError(() => EMPTY)),
   );
 }
