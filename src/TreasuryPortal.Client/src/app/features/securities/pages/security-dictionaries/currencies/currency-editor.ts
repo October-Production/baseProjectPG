@@ -44,7 +44,7 @@ import { CurrencyDialog } from './currency-dialog';
         </ng-container>
 
         <ng-container matColumnDef="minorUnits">
-          <th mat-header-cell mat-sort-header class="tp-num" *matHeaderCellDef>Знаків після коми</th>
+          <th mat-header-cell mat-sort-header arrowPosition="before" *matHeaderCellDef>Знаків після коми</th>
           <td mat-cell class="tp-num" *matCellDef="let row">{{ row.minorUnits }}</td>
         </ng-container>
 

@@ -88,12 +88,12 @@
       </ng-container>
 
       <ng-container matColumnDef="nominal">
-        <th mat-header-cell mat-sort-header class="tp-num" *matHeaderCellDef>Номінал</th>
+        <th mat-header-cell mat-sort-header arrowPosition="before" *matHeaderCellDef>Номінал</th>
         <td mat-cell class="tp-num" *matCellDef="let row">{{ row.nominal | amount }}</td>
       </ng-container>
 
       <ng-container matColumnDef="couponRate">
-        <th mat-header-cell mat-sort-header class="tp-num" *matHeaderCellDef>Купон, %</th>
+        <th mat-header-cell mat-sort-header arrowPosition="before" *matHeaderCellDef>Купон, %</th>
         <td mat-cell class="tp-num" *matCellDef="let row">
           {{ row.couponRate == null ? '—' : (row.couponRate | amount) }}
         </td>

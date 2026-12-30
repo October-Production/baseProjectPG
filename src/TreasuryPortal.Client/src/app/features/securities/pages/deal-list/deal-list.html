@@ -59,17 +59,17 @@
       </ng-container>
 
       <ng-container matColumnDef="quantity">
-        <th mat-header-cell mat-sort-header class="tp-num" *matHeaderCellDef>Кількість</th>
+        <th mat-header-cell mat-sort-header arrowPosition="before" *matHeaderCellDef>Кількість</th>
         <td mat-cell class="tp-num" *matCellDef="let row">{{ row.quantity | amount: 0 }}</td>
       </ng-container>
 
       <ng-container matColumnDef="price">
-        <th mat-header-cell mat-sort-header class="tp-num" *matHeaderCellDef>Ціна</th>
+        <th mat-header-cell mat-sort-header arrowPosition="before" *matHeaderCellDef>Ціна</th>
         <td mat-cell class="tp-num" *matCellDef="let row">{{ row.price | amount: 4 }}</td>
       </ng-container>
 
       <ng-container matColumnDef="amount">
-        <th mat-header-cell mat-sort-header class="tp-num" *matHeaderCellDef>Сума</th>
+        <th mat-header-cell mat-sort-header arrowPosition="before" *matHeaderCellDef>Сума</th>
         <td mat-cell class="tp-num tp-amount" *matCellDef="let row">
           {{ row.amount | amount: row.currencyMinorUnits ?? 2 }}
         </td>
