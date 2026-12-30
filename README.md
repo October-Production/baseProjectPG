@@ -72,8 +72,8 @@ dotnet run --project src/TreasuryPortal.Web --launch-profile https
 
 **Ліміти.** Таблицы и функции — `db/examples/limits.sql`. До него запустите
 `security-dictionaries.sql` и `limit-dictionaries.sql`: из их справочников лимиты берут значения
-для условий. Три дерева для примера, с выдуманными суммами, — `limits-demo.sql`. Как это устроено —
-[db/README.md](db/README.md), раздел 8.
+для условий. Три дерева для примера, с выдуманными суммами, — `limits-demo.sql`, набросок проверки
+угоди по лимитам — `limit-deal-check.sql`. Как это устроено — [db/README.md](db/README.md), раздел 8.
 
 Тесты клиента: `cd src/TreasuryPortal.Client && npm test`.
 
