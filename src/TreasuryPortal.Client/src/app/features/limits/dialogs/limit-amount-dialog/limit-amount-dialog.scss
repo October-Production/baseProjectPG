@@ -1,0 +1,10 @@
+.note {
+  margin: 0;
+}
+
+.period {
+  display: grid;
+  align-items: start;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}

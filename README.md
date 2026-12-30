@@ -4,8 +4,9 @@
 пользователь определяется доменной аутентификацией (Negotiate: Kerberos с запасным NTLM), роли
 и права приходят из базы PostgreSQL, системный журнал пишется фоновой службой.
 
-Это каркас: бизнес-логики в нём нет, он сделан так, чтобы сущности и процессы добавлялись
-поверх. Как он устроен и куда что класть — **[ARCHITECTURE.md](ARCHITECTURE.md)**.
+Это каркас, сущности и процессы добавляются поверх него. Блок «Ліміти» — уже настоящий: бизнес
+сам собирает в нём деревья лимитов. Блок «Цінні папери» — макет. Как портал устроен и куда что
+класть — **[ARCHITECTURE.md](ARCHITECTURE.md)**.
 
 ```
 src/TreasuryPortal.Web/            API, аутентификация, права, хаб SignalR, хостинг SPA
@@ -13,7 +14,7 @@ src/TreasuryPortal.DbCore/         репозитории, UOW, системны
 src/TreasuryPortal.Integrations/   внешние сервисы: клиенты SOAP и REST
 src/TreasuryPortal.Client/         Angular 22 + Angular Material (тема Sense Bank)
 deploy/                            создание сайта IIS с Windows-аутентификацией
-db/                                что должно быть в базе, и образцы функций макета
+db/                                что должно быть в базе, лимиты и образцы функций макета
 ```
 
 ## Запуск локально
@@ -68,6 +69,10 @@ dotnet run --project src/TreasuryPortal.Web --launch-profile https
 так же (`Integrations:Fake` в `appsettings.Development.json`). Угоди
 и довідники блока читают базу: на пустой базе разработки запустите образцы функций из
 `db/examples/` — сначала `security-dictionaries.sql`, потом `security-deals.sql`.
+
+**Ліміти.** Таблицы и функции — `db/examples/limits.sql`, запускать после `security-dictionaries.sql`:
+часть параметров берёт значения из его справочников. Три дерева для примера, с выдуманными суммами, —
+`limits-demo.sql`. Как это устроено — [db/README.md](db/README.md), раздел 8.
 
 Тесты клиента: `cd src/TreasuryPortal.Client && npm test`.
 

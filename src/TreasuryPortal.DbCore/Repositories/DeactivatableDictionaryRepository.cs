@@ -11,7 +11,7 @@ namespace TreasuryPortal.DbCore.Repositories;
 /// То же, что <see cref="DictionaryRepository{TDraft}"/>, плюс функция
 /// csen.&lt;справочник&gt;_set_active. В журнал операция попадает как activate или deactivate.
 /// </remarks>
-internal sealed class DeactivatableDictionaryRepository<TDraft>(PgDataSource dataSource, ISystemLog log, string entity)
+internal class DeactivatableDictionaryRepository<TDraft>(PgDataSource dataSource, ISystemLog log, string entity)
     : DictionaryRepository<TDraft>(dataSource, log, entity), IDeactivatableDictionaryRepository<TDraft>
     where TDraft : DictionaryDraft
 {

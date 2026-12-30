@@ -1,4 +1,10 @@
-import { AppPermission, AppRole, SecuritiesAccess, viewPermissions } from '@core/auth/access.model';
+import {
+  AppPermission,
+  AppRole,
+  LimitsAccess,
+  SecuritiesAccess,
+  viewPermissions,
+} from '@core/auth/access.model';
 
 /**
  * Пункт меню-ссылка. Показывается, только если у пользователя есть хоть одно из перечисленных
@@ -91,6 +97,25 @@ export const NAV_ITEMS: readonly NavEntry[] = [
         title: 'Довідники',
         icon: 'list_alt',
         permissions: viewPermissions(SecuritiesAccess.Dictionaries),
+      },
+    ],
+  },
+  {
+    id: 'limits',
+    title: 'Ліміти',
+    icon: 'speed',
+    children: [
+      {
+        path: '/limits/trees',
+        title: 'Дерева лімітів',
+        icon: 'account_tree',
+        permissions: viewPermissions(LimitsAccess.Trees),
+      },
+      {
+        path: '/limits/parameters',
+        title: 'Параметри',
+        icon: 'tune',
+        permissions: viewPermissions(LimitsAccess.Parameters),
       },
     ],
   },

@@ -1,0 +1,155 @@
+<header>
+  <h2>{{ node().name }}</h2>
+
+  @if (canEditNode()) {
+    <div class="actions">
+      <button
+        matIconButton
+        type="button"
+        matTooltip="Змінити"
+        aria-label="Змінити"
+        [disabled]="busy()"
+        (click)="edit()"
+      >
+        <mat-icon>edit</mat-icon>
+      </button>
+      @if (!isRoot()) {
+        <button
+          matIconButton
+          type="button"
+          matTooltip="Вище"
+          aria-label="Вище"
+          [disabled]="busy() || isFirst()"
+          (click)="move(true)"
+        >
+          <mat-icon>arrow_upward</mat-icon>
+        </button>
+        <button
+          matIconButton
+          type="button"
+          matTooltip="Нижче"
+          aria-label="Нижче"
+          [disabled]="busy() || isLast()"
+          (click)="move(false)"
+        >
+          <mat-icon>arrow_downward</mat-icon>
+        </button>
+        <button
+          matIconButton
+          type="button"
+          matTooltip="Видалити"
+          aria-label="Видалити"
+          [disabled]="busy()"
+          (click)="remove()"
+        >
+          <mat-icon>delete</mat-icon>
+        </button>
+      }
+    </div>
+  }
+</header>
+
+@if (node().comment) {
+  <p class="tp-muted comment">{{ node().comment }}</p>
+}
+
+<section>
+  <h3>Які угоди враховує</h3>
+  <dl>
+    @for (condition of node().conditions; track condition.parameterId) {
+      <dt>{{ condition.parameterName }}</dt>
+      <dd>{{ conditionValueText(condition) }}</dd>
+    } @empty {
+      <dd class="tp-muted wide">
+        {{ isRoot() ? 'Умов немає: враховує всі угоди' : 'Своїх умов немає' }}
+      </dd>
+    }
+
+    @for (parent of inherited(); track parent.id) {
+      <dd class="tp-muted wide from">З вузла «{{ parent.name }}»</dd>
+      @for (condition of parent.conditions; track condition.parameterId) {
+        <dt>{{ condition.parameterName }}</dt>
+        <dd class="tp-muted">{{ conditionValueText(condition) }}</dd>
+      }
+    }
+  </dl>
+
+  @if (!node().countsInParent) {
+    <p class="note">Не враховується в лімітах вище</p>
+  }
+
+  @if (canEditNode()) {
+    <button matButton type="button" [disabled]="busy()" (click)="addChild()">
+      <mat-icon>add</mat-icon>
+      Додати вкладений вузол
+    </button>
+  }
+</section>
+
+<section>
+  <h3>Суми</h3>
+  @if (node().perParameterName) {
+    <p class="tp-muted per">Сума діє окремо на кожного. Параметр: {{ node().perParameterName }}</p>
+  }
+
+  <ul>
+    @for (amount of shownAmounts(); track amount.id) {
+      <li [class.past]="!isLive(amount)">
+        <div class="amount-body">
+          @if (amount.memberName) {
+            <div class="member">{{ amount.memberName }}</div>
+          }
+          <div>
+            <span class="tp-amount value">{{ amount.amount | amount: tree().currencyMinorUnits }}</span>
+            {{ tree().currency }}
+          </div>
+          <div class="tp-muted">
+            {{ amount.validTo ? 'Тимчасово' : 'Діє' }} {{ periodText(amount.validFrom, amount.validTo) }}
+            @if (amount.memberName && !amount.countsInParent) {
+              · не враховується вище
+            }
+          </div>
+          <div class="tp-muted">
+            {{ amount.basis }} · {{ amount.createdBy }}, {{ amount.createdAt | appDate }}
+          </div>
+          @if (amount.cancelledAt) {
+            <div class="tp-error">
+              Скасував {{ amount.cancelledBy }}, {{ amount.cancelledAt | appDate }}: {{ amount.cancelReason }}
+            </div>
+          }
+        </div>
+
+        <span class="state" [attr.data-state]="amount.state">{{ amountState[amount.state] }}</span>
+
+        @if (canEditAmounts() && isLive(amount)) {
+          <button
+            matIconButton
+            type="button"
+            [matTooltip]="cancelLabel()"
+            [attr.aria-label]="cancelLabel()"
+            [disabled]="busy()"
+            (click)="cancelAmount(amount)"
+          >
+            <mat-icon>close</mat-icon>
+          </button>
+        }
+      </li>
+    } @empty {
+      <li class="tp-muted">Суми немає: цей вузол нічого не обмежує</li>
+    }
+  </ul>
+
+  <div class="buttons">
+    @if (canEditAmounts()) {
+      <button matButton="filled" type="button" [disabled]="busy()" (click)="addAmount()">
+        <mat-icon>add</mat-icon>
+        Нова сума
+      </button>
+    }
+    @if (pastAmounts().length) {
+      <button matButton type="button" (click)="showHistory.set(!showHistory())">
+        {{ showHistory() ? 'Сховати історію' : 'Історія (' + pastAmounts().length + ')' }}
+      </button>
+    }
+  </div>
+</section>

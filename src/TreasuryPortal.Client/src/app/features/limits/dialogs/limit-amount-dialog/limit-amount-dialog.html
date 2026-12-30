@@ -1,0 +1,84 @@
+<h2 mat-dialog-title>Нова сума · {{ data.node.name }}</h2>
+
+<form [formRoot]="form">
+  <mat-dialog-content class="tp-form-stack">
+    @for (edition of laterEditions; track edition.id) {
+      <p class="note">Є ще редакція «{{ editionText(edition) }}»: у ній суму треба змінити окремо.</p>
+    }
+    @if (perParameter?.valueType === 'LIST') {
+      <mat-form-field>
+        <mat-label>{{ perParameter!.name }}</mat-label>
+        <mat-select [formField]="form.memberCode">
+          <mat-option value="">Для кожного — загальна сума</mat-option>
+          @for (item of members; track item.code) {
+            <mat-option [value]="item.code">{{ item.name }}</mat-option>
+          }
+        </mat-select>
+        <mat-hint>Індивідуальна сума важливіша за загальну</mat-hint>
+      </mat-form-field>
+    } @else if (perParameter) {
+      <mat-form-field>
+        <mat-label>{{ perParameter.name }}</mat-label>
+        <input matInput [formField]="form.memberCode" autocomplete="off" />
+        <mat-hint>Порожньо — загальна сума для кожного</mat-hint>
+        <mat-error>{{ fieldError(form.memberCode) }}</mat-error>
+      </mat-form-field>
+    }
+
+    <mat-form-field>
+      <mat-label>Сума, {{ data.tree.currency }}</mat-label>
+      <input matInput type="number" step="any" [formField]="form.amount" />
+      <mat-hint>
+        @if (form.amount().value() === 0) {
+          Нуль — заборона: нічого не можна
+        } @else if (form.amount().value() != null) {
+          {{ form.amount().value() | amount: data.tree.currencyMinorUnits }}
+        }
+      </mat-hint>
+      <mat-hint align="end">
+        @if (current(); as current) {
+          Зараз {{ current.amount | amount: data.tree.currencyMinorUnits }}
+        }
+      </mat-hint>
+      <mat-error>{{ fieldError(form.amount) }}</mat-error>
+    </mat-form-field>
+
+    <mat-checkbox [formField]="form.isTemporary">Тимчасова — лише на період</mat-checkbox>
+
+    <div class="period">
+      <mat-form-field>
+        <mat-label>Діє з</mat-label>
+        <input matInput [formField]="form.validFrom" [matDatepicker]="validFromPicker" />
+        <mat-datepicker-toggle matIconSuffix [for]="validFromPicker" />
+        <mat-datepicker #validFromPicker />
+        <mat-error>{{ fieldError(form.validFrom) }}</mat-error>
+      </mat-form-field>
+
+      @if (form.isTemporary().value()) {
+        <mat-form-field>
+          <mat-label>По (включно)</mat-label>
+          <input matInput [formField]="form.validTo" [matDatepicker]="validToPicker" />
+          <mat-datepicker-toggle matIconSuffix [for]="validToPicker" />
+          <mat-datepicker #validToPicker />
+          <mat-error>{{ fieldError(form.validTo) }}</mat-error>
+        </mat-form-field>
+      }
+    </div>
+
+    @if (isIndividual()) {
+      <mat-checkbox [formField]="form.countsInParent">Враховувати в лімітах вище</mat-checkbox>
+    }
+
+    <mat-form-field>
+      <mat-label>Підстава</mat-label>
+      <input matInput [formField]="form.basis" autocomplete="off" />
+      <mat-hint>Номер і дата рішення</mat-hint>
+      <mat-error>{{ fieldError(form.basis) }}</mat-error>
+    </mat-form-field>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button matButton type="button" [disabled]="form().submitting()" (click)="cancel()">Скасувати</button>
+    <button matButton="filled" type="submit" [disabled]="form().submitting()">Зберегти</button>
+  </mat-dialog-actions>
+</form>

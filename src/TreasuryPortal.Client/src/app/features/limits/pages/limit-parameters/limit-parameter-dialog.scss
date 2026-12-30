@@ -1,0 +1,44 @@
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+
+  mat-form-field {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+h3 {
+  margin: 0 0 8px;
+  font: var(--mat-sys-title-small);
+}
+
+p {
+  margin: 0;
+}
+
+.value {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.code {
+  flex: 0 0 200px;
+}
+
+.name {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.action {
+  flex: 0 0 80px;
+  padding-top: 8px;
+}
+
+.inactive mat-form-field {
+  opacity: 0.6;
+}

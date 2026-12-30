@@ -40,6 +40,18 @@ public sealed class TreasuryUow(PgDataSource dataSource, ISystemLog log) : ITrea
     private readonly Lazy<ISecurityDealRepository> _securityDeals =
         new(() => new SecurityDealRepository(dataSource, log));
 
+    private readonly Lazy<ILimitTreeRepository> _limitTrees =
+        new(() => new LimitTreeRepository(dataSource, log));
+
+    private readonly Lazy<ILimitNodeRepository> _limitNodes =
+        new(() => new LimitNodeRepository(dataSource, log));
+
+    private readonly Lazy<ILimitAmountRepository> _limitAmounts =
+        new(() => new LimitAmountRepository(dataSource, log));
+
+    private readonly Lazy<ILimitParameterRepository> _limitParameters =
+        new(() => new LimitParameterRepository(dataSource, log));
+
     public IAuthorizationRepository Authorization => _authorization.Value;
 
     public IDeactivatableDictionaryRepository<DictionaryItemDraft> SecurityTypes => _securityTypes.Value;
@@ -53,4 +65,12 @@ public sealed class TreasuryUow(PgDataSource dataSource, ISystemLog log) : ITrea
     public IDictionaryRepository<SecurityPortfolioDraft> SecurityPortfolios => _securityPortfolios.Value;
 
     public ISecurityDealRepository SecurityDeals => _securityDeals.Value;
+
+    public ILimitTreeRepository LimitTrees => _limitTrees.Value;
+
+    public ILimitNodeRepository LimitNodes => _limitNodes.Value;
+
+    public ILimitAmountRepository LimitAmounts => _limitAmounts.Value;
+
+    public ILimitParameterRepository LimitParameters => _limitParameters.Value;
 }

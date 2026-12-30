@@ -65,6 +65,23 @@ public static class AppPermissions
     /// <summary>Довідники блоку «Цінні папери»: добавление, правка, деактивация.</summary>
     public const string SecurityDictionaryWrite = "TPSecurityDictionaryWrite";
 
+    // --- Блок «Ліміти» ------------------------------------------------------------------------
+
+    /// <summary>Дерева лімітів: просмотр структуры, сумм и прошлых редакций.</summary>
+    public const string LimitRead = "TPLimitRead";
+
+    /// <summary>
+    /// Дерева лімітів: структура, суммы, ввод в действие. Это же имя проверяют функции записи
+    /// в базе (limit_require в db/examples/limits.sql).
+    /// </summary>
+    public const string LimitWrite = "TPLimitWrite";
+
+    /// <summary>Параметри лімітів: просмотр набора признаков и их значений.</summary>
+    public const string LimitParameterRead = "TPLimitParameterRead";
+
+    /// <summary>Параметри лімітів: добавление, правка, деактивация. Проверяет и база.</summary>
+    public const string LimitParameterWrite = "TPLimitParameterWrite";
+
     // Пример для сущности: добавляя её, заводите пару Read/Write и вписывайте в All.
     // public const string PaymentOrderRead = "TPPaymentOrderRead";
     // public const string PaymentOrderWrite = "TPPaymentOrderWrite";
@@ -80,6 +97,10 @@ public static class AppPermissions
         SecurityDealWrite,
         SecurityDictionaryRead,
         SecurityDictionaryWrite,
+        LimitRead,
+        LimitWrite,
+        LimitParameterRead,
+        LimitParameterWrite,
     ];
 }
 

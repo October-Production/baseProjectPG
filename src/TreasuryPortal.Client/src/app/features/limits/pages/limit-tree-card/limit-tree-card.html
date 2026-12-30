@@ -1,0 +1,118 @@
+<div class="tp-page">
+  <tp-page-header [title]="tree()?.name ?? 'Дерево лімітів'" [subtitle]="subtitle()">
+    <a matButton routerLink="/limits/trees">
+      <mat-icon>arrow_back</mat-icon>
+      До переліку
+    </a>
+
+    @if (tree(); as tree) {
+      @if (canEdit()) {
+        @switch (tree.status) {
+          @case ('DRAFT') {
+            <button matButton type="button" [disabled]="busy()" (click)="remove(tree)">Видалити</button>
+            <button matButton="outlined" type="button" [disabled]="busy()" (click)="edit(tree)">
+              Налаштування
+            </button>
+            <button matButton="filled" type="button" [disabled]="busy()" (click)="activate(tree)">
+              Ввести в дію
+            </button>
+          }
+          @case ('PLANNED') {
+            <button matButton="outlined" type="button" [disabled]="busy()" (click)="recall(tree)">
+              Повернути в чернетку
+            </button>
+          }
+          @default {
+            @if (tree.status === 'ACTIVE') {
+              <button matButton type="button" [disabled]="busy()" (click)="close(tree)">Припинити</button>
+            }
+            @if (draft(); as draft) {
+              <button matButton="filled" type="button" (click)="open(draft.id)">Відкрити чернетку</button>
+            } @else {
+              <button matButton="filled" type="button" [disabled]="busy()" (click)="revise(tree)">
+                Нова редакція
+              </button>
+            }
+          }
+        }
+      }
+    }
+  </tp-page-header>
+
+  @if (isLoading()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  @if (tree(); as tree) {
+    <div class="tp-toolbar-row">
+      <mat-form-field class="edition">
+        <mat-label>Редакція</mat-label>
+        <mat-select [value]="tree.id" (selectionChange)="open($event.value)">
+          @for (edition of tree.editions; track edition.id) {
+            <mat-option [value]="edition.id">{{ editionText(edition) }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field class="date">
+        <mat-label>Суми на дату</mat-label>
+        <input
+          matInput
+          [matDatepicker]="onDatePicker"
+          [value]="shownDate()"
+          (dateChange)="onDate.set($event.value)"
+        />
+        <mat-datepicker-toggle matIconSuffix [for]="onDatePicker" />
+        <mat-datepicker #onDatePicker />
+      </mat-form-field>
+
+      <tp-limit-status [status]="tree.status" />
+      <span class="tp-spacer"></span>
+      <span class="tp-muted">
+        Змінено {{ tree.changedAt | appDate }}
+        @if (tree.changedBy) {
+          · {{ tree.changedBy }}
+        }
+      </span>
+    </div>
+
+    @if (tree.description) {
+      <p class="tp-muted description">{{ tree.description }}</p>
+    }
+
+    @if (canEdit() && tree.status === 'ACTIVE') {
+      <p class="tp-muted description">
+        {{
+          isPastDay(tree)
+            ? 'Показано минулий день: суми за нього вже не змінюють'
+            : 'Суми можна змінювати тут. Вузли й умови діючого дерева не змінюють: для цього створіть нову редакцію'
+        }}
+      </p>
+    }
+
+    @if (tree.issues.length) {
+      <section class="tp-card issues">
+        <tp-limit-issues [issues]="tree.issues" [selectable]="true" (nodeSelected)="selectedId.set($event)" />
+      </section>
+    }
+
+    <div class="columns">
+      <section class="nodes">
+        <tp-limit-node-tree [tree]="tree" [(selectedId)]="selectedId" />
+      </section>
+
+      @if (node(); as node) {
+        <section class="tp-card panel">
+          <tp-limit-node-panel
+            [tree]="tree"
+            [node]="node"
+            [lookups]="lookups()"
+            (changed)="onChanged($event)"
+          />
+        </section>
+      }
+    </div>
+  } @else if (hasError()) {
+    <tp-empty-state icon="search_off" message="Не вдалося відкрити дерево лімітів" />
+  }
+</div>

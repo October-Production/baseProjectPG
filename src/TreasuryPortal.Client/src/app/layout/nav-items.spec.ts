@@ -27,6 +27,11 @@ describe('visibleNav', () => {
     expect(titles(nav)).toEqual(['Огляд', 'Цінні папери', '  Довідники']);
   });
 
+  it('у каждого блока свои права: «Ліміти» не открываются правами на цінні папери', () => {
+    const nav = visibleNav(NAV_ITEMS, allowedWith(AppPermissions.LimitRead));
+    expect(titles(nav)).toEqual(['Огляд', 'Ліміти', '  Дерева лімітів']);
+  });
+
   it('не меняет исходное меню', () => {
     const before = JSON.stringify(NAV_ITEMS);
     visibleNav(NAV_ITEMS, allowedWith(AppPermissions.SecurityRead));

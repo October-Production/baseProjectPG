@@ -1,0 +1,75 @@
+<h2 mat-dialog-title>{{ isEdit ? 'Налаштування дерева' : 'Нове дерево лімітів' }}</h2>
+
+<form [formRoot]="form">
+  <mat-dialog-content class="tp-form-stack">
+    <mat-form-field>
+      <mat-label>Назва</mat-label>
+      <input matInput [formField]="form.name" autocomplete="off" />
+      <mat-error>{{ fieldError(form.name) }}</mat-error>
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Код</mat-label>
+      <input matInput [formField]="form.code" autocomplete="off" />
+      <mat-hint>{{ isEdit ? 'Код не змінюється' : 'Спільний для всіх редакцій цього ліміту' }}</mat-hint>
+      <mat-error>{{ fieldError(form.code) }}</mat-error>
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Валюта сум</mat-label>
+      <mat-select [formField]="form.currency">
+        @for (item of currencies(); track item.code) {
+          <mat-option [value]="item.code">{{ item.code }} · {{ item.name }}</mat-option>
+        }
+      </mat-select>
+      <mat-hint>Угоди в інших валютах перераховуються в неї</mat-hint>
+      <mat-error>{{ fieldError(form.currency) }}</mat-error>
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>За яким курсом</mat-label>
+      <mat-select [formField]="form.rateMode">
+        @for (item of rateModes; track item.code) {
+          <mat-option [value]="item.code">{{ item.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Що рахувати</mat-label>
+      <mat-select [formField]="form.measure">
+        @for (item of measures; track item.code) {
+          <mat-option [value]="item.code">{{ item.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    @if (data.sources?.length) {
+      <mat-form-field>
+        <mat-label>Взяти структуру з</mat-label>
+        <mat-select canSelectNullableOptions [formField]="form.copyFromId">
+          <mat-option [value]="null">Порожнє дерево</mat-option>
+          @for (item of data.sources; track item.id) {
+            <mat-option [value]="item.id">
+              {{ item.name }}{{ item.status === 'DRAFT' ? ' (чернетка)' : '' }}
+            </mat-option>
+          }
+        </mat-select>
+        <mat-hint>Скопіюються вузли й умови, без сум</mat-hint>
+      </mat-form-field>
+    }
+
+    <mat-form-field>
+      <mat-label>Опис</mat-label>
+      <textarea matInput [formField]="form.description" rows="2"></textarea>
+      <mat-error>{{ fieldError(form.description) }}</mat-error>
+    </mat-form-field>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button matButton type="button" [disabled]="form().submitting()" (click)="cancel()">Скасувати</button>
+    <button matButton="filled" type="submit" [disabled]="form().submitting()">
+      {{ isEdit ? 'Зберегти' : 'Створити' }}
+    </button>
+  </mat-dialog-actions>
+</form>

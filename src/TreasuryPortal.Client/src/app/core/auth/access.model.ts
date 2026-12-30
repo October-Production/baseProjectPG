@@ -28,6 +28,12 @@ export const AppPermissions = {
   SecurityDictionaryRead: 'TPSecurityDictionaryRead',
   SecurityDictionaryWrite: 'TPSecurityDictionaryWrite',
 
+  // Блок «Ліміти»
+  LimitRead: 'TPLimitRead',
+  LimitWrite: 'TPLimitWrite',
+  LimitParameterRead: 'TPLimitParameterRead',
+  LimitParameterWrite: 'TPLimitParameterWrite',
+
   // Пример для сущности:
   // PaymentOrderRead: 'TPPaymentOrderRead',
   // PaymentOrderWrite: 'TPPaymentOrderWrite',
@@ -59,6 +65,12 @@ export const SecuritiesAccess = {
     read: AppPermissions.SecurityDictionaryRead,
     write: AppPermissions.SecurityDictionaryWrite,
   },
+} as const satisfies Record<string, AccessPair>;
+
+/** Пункты блока «Ліміти». */
+export const LimitsAccess = {
+  Trees: { read: AppPermissions.LimitRead, write: AppPermissions.LimitWrite },
+  Parameters: { read: AppPermissions.LimitParameterRead, write: AppPermissions.LimitParameterWrite },
 } as const satisfies Record<string, AccessPair>;
 
 /** Ответ GET api/auth/me. */

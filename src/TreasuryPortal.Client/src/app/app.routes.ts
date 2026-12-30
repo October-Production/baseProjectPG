@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 
-import { SecuritiesAccess, viewPermissions } from '@core/auth/access.model';
+import { LimitsAccess, SecuritiesAccess, viewPermissions } from '@core/auth/access.model';
 import { authGuard, permissionGuard } from '@core/auth/auth.guards';
 import { MainLayout } from '@layout/main-layout/main-layout';
 import { StatusPage } from './pages/status-page/status-page';
@@ -38,6 +38,11 @@ export const routes: Routes = [
           ),
         ],
         loadChildren: () => import('@features/securities/securities.routes').then(m => m.SECURITIES_ROUTES),
+      },
+      {
+        path: 'limits',
+        canMatch: [permissionGuard(...viewPermissions(LimitsAccess.Trees, LimitsAccess.Parameters))],
+        loadChildren: () => import('@features/limits/limits.routes').then(m => m.LIMITS_ROUTES),
       },
 
       // Пример раздела сущности:

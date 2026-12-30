@@ -43,5 +43,17 @@ public interface ITreasuryUow
     /// <summary>Угоди з цінними паперами.</summary>
     ISecurityDealRepository SecurityDeals { get; }
 
+    /// <summary>Дерева лімітів: редакции, их ввод в действие и закрытие.</summary>
+    ILimitTreeRepository LimitTrees { get; }
+
+    /// <summary>Вузли дерева лімітів с условиями — только в чернетці.</summary>
+    ILimitNodeRepository LimitNodes { get; }
+
+    /// <summary>Суми узлов — и в чернетці, и в действующем дереве.</summary>
+    ILimitAmountRepository LimitAmounts { get; }
+
+    /// <summary>Параметри, по которым сужают лимиты: справочник csen.limit_parameter_*.</summary>
+    ILimitParameterRepository LimitParameters { get; }
+
     // IPaymentOrderRepository PaymentOrders { get; }
 }

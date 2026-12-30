@@ -1,0 +1,64 @@
+<div class="head">
+  <span>Вузол і його умови</span>
+  <span>Сума, {{ tree().currency }}</span>
+</div>
+
+<mat-tree [dataSource]="roots()" [childrenAccessor]="childrenOf" [expansionKey]="keyOf">
+  <mat-tree-node
+    *matTreeNodeDef="let node"
+    matTreeNodePaddingIndent="24"
+    [matTreeNodePadding]="node.level"
+    [isExpandable]="node.children.length > 0"
+    [class.selected]="node.id === selectedId()"
+    [attr.aria-current]="node.id === selectedId() || null"
+    (click)="selectedId.set(node.id)"
+    (activation)="selectedId.set(node.id)"
+  >
+    @if (node.children.length) {
+      <button
+        matIconButton
+        matTreeNodeToggle
+        type="button"
+        tabindex="-1"
+        aria-label="Згорнути або розгорнути"
+      >
+        <mat-icon>chevron_right</mat-icon>
+      </button>
+    } @else {
+      <span class="toggle-space"></span>
+    }
+
+    <div class="body">
+      <div class="name">
+        {{ node.name }}
+        @if (issueByNode().get(node.id); as issue) {
+          <mat-icon class="issue" [class.error]="issue.level === 'error'" [matTooltip]="issue.message">
+            {{ issue.level === 'error' ? 'error' : 'warning' }}
+          </mat-icon>
+        }
+      </div>
+      <div class="tp-muted conditions">
+        @for (condition of node.conditions; track condition.parameterId) {
+          <span>{{ conditionText(condition) }}</span>
+        }
+        @if (node.perParameterName) {
+          <span>Окремо на кожного: {{ node.perParameterName }}</span>
+        }
+        @if (!node.countsInParent) {
+          <span>Не враховується вище</span>
+        }
+      </div>
+    </div>
+
+    <div class="amount">
+      @if (node.amount == null) {
+        <span class="tp-muted">—</span>
+      } @else {
+        <span class="tp-amount">{{ node.amount | amount: tree().currencyMinorUnits }}</span>
+        @if (node.amountValidTo) {
+          <div class="temporary">тимчасово до {{ node.amountValidTo | appDate }}</div>
+        }
+      }
+    </div>
+  </mat-tree-node>
+</mat-tree>

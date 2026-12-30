@@ -1,0 +1,140 @@
+<h2 mat-dialog-title>{{ data.node ? 'Вузол' : 'Новий вузол' }}</h2>
+
+<form [formRoot]="form">
+  <mat-dialog-content class="tp-form-stack">
+    <div class="row">
+      <mat-form-field>
+        <mat-label>Назва</mat-label>
+        <input matInput [formField]="form.name" autocomplete="off" />
+        <mat-error>{{ fieldError(form.name) }}</mat-error>
+      </mat-form-field>
+
+      @if (!isRoot) {
+        <mat-form-field>
+          <mat-label>Входить до</mat-label>
+          <mat-select [formField]="form.parentId">
+            @for (parent of parents; track parent.id) {
+              <mat-option [value]="parent.id">
+                <span [style.padding-left.px]="parent.level * 16">{{ parent.name }}</span>
+              </mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      }
+    </div>
+
+    <section>
+      <h3>Які угоди враховує</h3>
+      <p class="tp-muted">
+        {{
+          isRoot
+            ? 'Угода має відповідати всім умовам одразу. Вони діють у всьому дереві'
+            : 'Угода має відповідати всім умовам одразу: і цим, і умовам вузлів вище'
+        }}
+      </p>
+
+      @for (condition of form.conditions; track condition; let index = $index) {
+        <div class="condition">
+          <mat-form-field class="parameter">
+            <mat-label>Параметр</mat-label>
+            <mat-select [formField]="condition.parameterId" (selectionChange)="resetCondition(index)">
+              @for (item of parametersFor(index); track item.id) {
+                <mat-option [value]="item.id">{{ item.name }}</mat-option>
+              }
+            </mat-select>
+            <mat-error>{{ fieldError(condition.parameterId) }}</mat-error>
+          </mat-form-field>
+
+          @if (parameter(condition.parameterId().value()); as parameter) {
+            @if (parameter.valueType === 'RANGE') {
+              <mat-form-field class="value">
+                <mat-label>Від{{ parameter.unit ? ', ' + parameter.unit : '' }}</mat-label>
+                <input matInput type="number" step="1" [formField]="condition.numberFrom" />
+                <mat-hint>Порожньо — без межі</mat-hint>
+                <mat-error>{{ fieldError(condition.numberFrom) }}</mat-error>
+              </mat-form-field>
+              <mat-form-field class="value">
+                <mat-label>До (включно){{ parameter.unit ? ', ' + parameter.unit : '' }}</mat-label>
+                <input matInput type="number" step="1" [formField]="condition.numberTo" />
+                <mat-error>{{ fieldError(condition.numberTo) }}</mat-error>
+              </mat-form-field>
+            } @else {
+              <mat-form-field class="mode">
+                <mat-label>Підходить</mat-label>
+                <mat-select [formField]="condition.isExcluded">
+                  <mat-option [value]="false">одне з</mat-option>
+                  <mat-option [value]="true">усі, крім</mat-option>
+                </mat-select>
+              </mat-form-field>
+
+              @if (parameter.valueType === 'LIST') {
+                <mat-form-field class="value">
+                  <mat-label>Значення</mat-label>
+                  <mat-select multiple [formField]="condition.values">
+                    @for (item of valuesFor(condition().value()); track item.code) {
+                      <mat-option [value]="item.code">
+                        {{ item.name }}
+                        @if (!item.isActive) {
+                          <span class="tp-muted">· не діє</span>
+                        }
+                      </mat-option>
+                    }
+                  </mat-select>
+                  <mat-error>{{ fieldError(condition.values) }}</mat-error>
+                </mat-form-field>
+              } @else {
+                <mat-form-field class="value">
+                  <mat-label>Коди</mat-label>
+                  <textarea matInput rows="2" [formField]="condition.codes"></textarea>
+                  <mat-hint>Через кому або кожен з нового рядка</mat-hint>
+                  <mat-error>{{ fieldError(condition.codes) }}</mat-error>
+                </mat-form-field>
+              }
+            }
+          }
+
+          <button
+            matIconButton
+            type="button"
+            class="remove"
+            matTooltip="Прибрати умову"
+            aria-label="Прибрати умову"
+            (click)="removeCondition(index)"
+          >
+            <mat-icon>delete</mat-icon>
+          </button>
+        </div>
+      }
+
+      <button matButton type="button" (click)="addCondition()">
+        <mat-icon>add</mat-icon>
+        Додати умову
+      </button>
+    </section>
+
+    <mat-form-field>
+      <mat-label>На кого діє сума</mat-label>
+      <mat-select canSelectNullableOptions [formField]="form.perParameterId">
+        <mat-option [value]="null">Одна сума на весь вузол</mat-option>
+        @for (item of perParameters; track item.id) {
+          <mat-option [value]="item.id">Окремо на кожного: {{ item.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    @if (!isRoot) {
+      <mat-checkbox [formField]="form.countsInParent">Враховувати в лімітах вище</mat-checkbox>
+    }
+
+    <mat-form-field>
+      <mat-label>Коментар</mat-label>
+      <textarea matInput rows="2" [formField]="form.comment"></textarea>
+      <mat-error>{{ fieldError(form.comment) }}</mat-error>
+    </mat-form-field>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button matButton type="button" [disabled]="form().submitting()" (click)="cancel()">Скасувати</button>
+    <button matButton="filled" type="submit" [disabled]="form().submitting()">Зберегти</button>
+  </mat-dialog-actions>
+</form>

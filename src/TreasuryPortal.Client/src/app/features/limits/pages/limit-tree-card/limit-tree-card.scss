@@ -1,0 +1,54 @@
+mat-progress-bar {
+  margin-top: -8px;
+}
+
+.edition {
+  width: 300px;
+}
+
+.date {
+  width: 180px;
+}
+
+.description {
+  margin: 0;
+}
+
+.issues {
+  max-height: 200px;
+  overflow: auto;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+// Дерево и выбранный узел рядом; на узком экране узел — под деревом
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 440px;
+  gap: var(--tp-gap);
+  align-items: start;
+
+  @media (max-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.nodes {
+  overflow: hidden;
+  background: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+}
+
+// Дерево длинное — выбранный узел остаётся на виду, пока его листают
+.panel {
+  position: sticky;
+  top: var(--tp-gap);
+  max-height: calc(100vh - 120px);
+  overflow: auto;
+
+  @media (max-width: 1100px) {
+    position: static;
+    max-height: none;
+  }
+}

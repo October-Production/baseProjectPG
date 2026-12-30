@@ -1,0 +1,109 @@
+<h2 mat-dialog-title>{{ isEdit ? 'Зміна' : 'Нове значення' }} · Параметр лімітів</h2>
+
+<form [formRoot]="form">
+  <mat-dialog-content class="tp-form-stack">
+    <mat-form-field>
+      <mat-label>Назва</mat-label>
+      <input matInput [formField]="form.name" autocomplete="off" />
+      <mat-error>{{ fieldError(form.name) }}</mat-error>
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Поле угоди</mat-label>
+      <input matInput [formField]="form.code" autocomplete="off" />
+      <mat-hint>{{
+        isEdit ? 'Не змінюється' : 'Ім’я поля, з якого угода віддає значення. Узгодьте його з розробниками'
+      }}</mat-hint>
+      <mat-error>{{ fieldError(form.code) }}</mat-error>
+    </mat-form-field>
+
+    <div class="row">
+      <mat-form-field>
+        <mat-label>Вид</mat-label>
+        <mat-select [formField]="form.valueType">
+          @for (item of valueTypes; track item.code) {
+            <mat-option [value]="item.code">{{ item.name }}</mat-option>
+          }
+        </mat-select>
+        @if (isUsed) {
+          <mat-hint>Параметр уже є в деревах, тому вид не змінюється</mat-hint>
+        }
+      </mat-form-field>
+
+      @switch (form.valueType().value()) {
+        @case ('LIST') {
+          <mat-form-field>
+            <mat-label>Звідки значення</mat-label>
+            <mat-select [formField]="form.dictionary">
+              <mat-option value="">Свій перелік</mat-option>
+              @for (item of dictionaries(); track item.code) {
+                <mat-option [value]="item.code">Довідник «{{ item.name }}»</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+        @case ('RANGE') {
+          <mat-form-field>
+            <mat-label>Одиниця</mat-label>
+            <input matInput [formField]="form.unit" autocomplete="off" />
+            <mat-hint>Наприклад, дн.</mat-hint>
+            <mat-error>{{ fieldError(form.unit) }}</mat-error>
+          </mat-form-field>
+        }
+      }
+    </div>
+
+    @if (hasOwnValues()) {
+      <section>
+        <h3>Значення</h3>
+        @for (value of form.values; track value; let index = $index) {
+          <div class="value" [class.inactive]="!value.isActive().value()">
+            <mat-form-field class="code">
+              <mat-label>Код</mat-label>
+              <input matInput [formField]="value.code" autocomplete="off" />
+              <mat-error>{{ fieldError(value.code) }}</mat-error>
+            </mat-form-field>
+            <mat-form-field class="name">
+              <mat-label>Назва</mat-label>
+              <input matInput [formField]="value.name" autocomplete="off" />
+              <mat-error>{{ fieldError(value.name) }}</mat-error>
+            </mat-form-field>
+            <div class="action">
+              @if (value.isSaved().value()) {
+                <mat-checkbox [formField]="value.isActive">Діє</mat-checkbox>
+              } @else {
+                <button
+                  matIconButton
+                  type="button"
+                  matTooltip="Прибрати"
+                  aria-label="Прибрати"
+                  (click)="removeValue(index)"
+                >
+                  <mat-icon>delete</mat-icon>
+                </button>
+              }
+            </div>
+          </div>
+        }
+        @if (form.values().touched() && !form.values.length) {
+          <p class="tp-error">{{ fieldError(form.values) }}</p>
+        }
+        <button matButton type="button" (click)="addValue()">
+          <mat-icon>add</mat-icon>
+          Додати значення
+        </button>
+      </section>
+    }
+
+    <mat-form-field>
+      <mat-label>Опис</mat-label>
+      <textarea matInput rows="2" [formField]="form.description"></textarea>
+      <mat-error>{{ fieldError(form.description) }}</mat-error>
+    </mat-form-field>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button matButton type="button" [disabled]="form().submitting()" (click)="cancel()">Скасувати</button>
+    <button matButton="filled" type="submit" [disabled]="form().submitting()">Зберегти</button>
+  </mat-dialog-actions>
+</form>

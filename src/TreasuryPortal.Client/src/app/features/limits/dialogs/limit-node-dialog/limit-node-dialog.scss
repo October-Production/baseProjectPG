@@ -1,0 +1,46 @@
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+
+  mat-form-field {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+h3 {
+  margin: 0;
+  font: var(--mat-sys-title-small);
+}
+
+p {
+  margin: 2px 0 12px;
+}
+
+// Условие — одной строкой: параметр, как сравнивать, значения
+.condition {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.parameter {
+  flex: 0 0 220px;
+}
+
+.mode {
+  flex: 0 0 130px;
+}
+
+.value {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+// Пока параметр не выбран, полей справа нет — кнопка всё равно стоит у правого края
+.remove {
+  flex: 0 0 auto;
+  margin: 8px 0 0 auto;
+}
