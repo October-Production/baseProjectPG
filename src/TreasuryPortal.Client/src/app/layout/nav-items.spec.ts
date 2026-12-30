@@ -32,6 +32,11 @@ describe('visibleNav', () => {
     expect(titles(nav)).toEqual(['Огляд', 'Ліміти', '  Дерева лімітів']);
   });
 
+  it('«Довідники» у блоков разные: право на довідники лімітів открывает только свои', () => {
+    const nav = visibleNav(NAV_ITEMS, allowedWith(AppPermissions.LimitDictionaryRead));
+    expect(titles(nav)).toEqual(['Огляд', 'Ліміти', '  Довідники']);
+  });
+
   it('не меняет исходное меню', () => {
     const before = JSON.stringify(NAV_ITEMS);
     visibleNav(NAV_ITEMS, allowedWith(AppPermissions.SecurityRead));

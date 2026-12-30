@@ -41,7 +41,11 @@ export const routes: Routes = [
       },
       {
         path: 'limits',
-        canMatch: [permissionGuard(...viewPermissions(LimitsAccess.Trees, LimitsAccess.Parameters))],
+        canMatch: [
+          permissionGuard(
+            ...viewPermissions(LimitsAccess.Trees, LimitsAccess.Parameters, LimitsAccess.Dictionaries),
+          ),
+        ],
         loadChildren: () => import('@features/limits/limits.routes').then(m => m.LIMITS_ROUTES),
       },
 

@@ -20,8 +20,9 @@ public interface ITreasuryUow
     // с общей моделью DictionaryItemDraft, справочник со своими полями — со своей моделью в папке
     // блока (Models/Securities/Dictionaries). Тип свойства говорит, что справочник умеет:
     // деактивацию — только IDeactivatableDictionaryRepository.
-    // Сейчас справочники разложены по частям портала: эти ведёт блок «Цінні папери». Понадобится
-    // справочник в другой части — она берёт то же свойство, второй таблицы под него не нужно.
+    // Сейчас справочники разложены по частям портала: первые пять ведёт блок «Цінні папери»,
+    // следующие три — «Ліміти». Понадобится справочник в другой части — она берёт то же свойство,
+    // второй таблицы под него не нужно.
 
     /// <summary>Типи цінних паперів: csen.security_type_*. Стандартный справочник — общая модель.</summary>
     IDeactivatableDictionaryRepository<DictionaryItemDraft> SecurityTypes { get; }
@@ -37,6 +38,15 @@ public interface ITreasuryUow
 
     /// <summary>Портфелі цінних паперів: csen.security_portfolio_*. Без деактивации.</summary>
     IDictionaryRepository<SecurityPortfolioDraft> SecurityPortfolios { get; }
+
+    /// <summary>Підрозділи: csen.department_*. Стандартный справочник.</summary>
+    IDeactivatableDictionaryRepository<DictionaryItemDraft> Departments { get; }
+
+    /// <summary>Групи контрагентів: csen.counterparty_group_*. Стандартный справочник.</summary>
+    IDeactivatableDictionaryRepository<DictionaryItemDraft> CounterpartyGroups { get; }
+
+    /// <summary>Країни: csen.country_*. Стандартный справочник.</summary>
+    IDeactivatableDictionaryRepository<DictionaryItemDraft> Countries { get; }
 
     // --- Сущности, по одному свойству на каждую ---------------------------------------------
 

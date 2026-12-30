@@ -36,6 +36,15 @@ public sealed class TreasuryUow(PgDataSource dataSource, ISystemLog log) : ITrea
     private readonly Lazy<IDictionaryRepository<SecurityPortfolioDraft>> _securityPortfolios =
         new(() => new DictionaryRepository<SecurityPortfolioDraft>(dataSource, log, "security_portfolio"));
 
+    private readonly Lazy<IDeactivatableDictionaryRepository<DictionaryItemDraft>> _departments =
+        new(() => new DeactivatableDictionaryRepository<DictionaryItemDraft>(dataSource, log, "department"));
+
+    private readonly Lazy<IDeactivatableDictionaryRepository<DictionaryItemDraft>> _counterpartyGroups =
+        new(() => new DeactivatableDictionaryRepository<DictionaryItemDraft>(dataSource, log, "counterparty_group"));
+
+    private readonly Lazy<IDeactivatableDictionaryRepository<DictionaryItemDraft>> _countries =
+        new(() => new DeactivatableDictionaryRepository<DictionaryItemDraft>(dataSource, log, "country"));
+
     // Новая сущность добавляется одним полем и одним свойством
     private readonly Lazy<ISecurityDealRepository> _securityDeals =
         new(() => new SecurityDealRepository(dataSource, log));
@@ -63,6 +72,12 @@ public sealed class TreasuryUow(PgDataSource dataSource, ISystemLog log) : ITrea
     public IDeactivatableDictionaryRepository<CurrencyDraft> Currencies => _currencies.Value;
 
     public IDictionaryRepository<SecurityPortfolioDraft> SecurityPortfolios => _securityPortfolios.Value;
+
+    public IDeactivatableDictionaryRepository<DictionaryItemDraft> Departments => _departments.Value;
+
+    public IDeactivatableDictionaryRepository<DictionaryItemDraft> CounterpartyGroups => _counterpartyGroups.Value;
+
+    public IDeactivatableDictionaryRepository<DictionaryItemDraft> Countries => _countries.Value;
 
     public ISecurityDealRepository SecurityDeals => _securityDeals.Value;
 

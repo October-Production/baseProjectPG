@@ -33,6 +33,8 @@ export const AppPermissions = {
   LimitWrite: 'TPLimitWrite',
   LimitParameterRead: 'TPLimitParameterRead',
   LimitParameterWrite: 'TPLimitParameterWrite',
+  LimitDictionaryRead: 'TPLimitDictionaryRead',
+  LimitDictionaryWrite: 'TPLimitDictionaryWrite',
 
   // Пример для сущности:
   // PaymentOrderRead: 'TPPaymentOrderRead',
@@ -71,6 +73,7 @@ export const SecuritiesAccess = {
 export const LimitsAccess = {
   Trees: { read: AppPermissions.LimitRead, write: AppPermissions.LimitWrite },
   Parameters: { read: AppPermissions.LimitParameterRead, write: AppPermissions.LimitParameterWrite },
+  Dictionaries: { read: AppPermissions.LimitDictionaryRead, write: AppPermissions.LimitDictionaryWrite },
 } as const satisfies Record<string, AccessPair>;
 
 /** Ответ GET api/auth/me. */

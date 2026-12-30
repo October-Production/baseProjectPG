@@ -70,9 +70,10 @@ dotnet run --project src/TreasuryPortal.Web --launch-profile https
 и довідники блока читают базу: на пустой базе разработки запустите образцы функций из
 `db/examples/` — сначала `security-dictionaries.sql`, потом `security-deals.sql`.
 
-**Ліміти.** Таблицы и функции — `db/examples/limits.sql`, запускать после `security-dictionaries.sql`:
-часть параметров берёт значения из его справочников. Три дерева для примера, с выдуманными суммами, —
-`limits-demo.sql`. Как это устроено — [db/README.md](db/README.md), раздел 8.
+**Ліміти.** Таблицы и функции — `db/examples/limits.sql`. До него запустите
+`security-dictionaries.sql` и `limit-dictionaries.sql`: из их справочников лимиты берут значения
+для условий. Три дерева для примера, с выдуманными суммами, — `limits-demo.sql`. Как это устроено —
+[db/README.md](db/README.md), раздел 8.
 
 Тесты клиента: `cd src/TreasuryPortal.Client && npm test`.
 

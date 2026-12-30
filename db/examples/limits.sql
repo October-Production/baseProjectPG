@@ -14,7 +14,8 @@
 --   3. Суммы не перезаписывают: новая сумма — новая строка с датой начала, ошибочную отменяют
 --      с причиной. История сумм — сама таблица.
 --
--- Запускать после security-dictionaries.sql: часть параметров берёт значения из его справочников.
+-- Запускать после security-dictionaries.sql и limit-dictionaries.sql: параметры берут значения
+-- из их справочников.
 -- Ничего не заменяет: без OR REPLACE и в одной транзакции; если объект уже есть, не создаст ничего.
 -- Право TPLimitWrite или TPLimitParameterWrite проверяет каждая функция записи.
 -- =============================================================================================
@@ -46,7 +47,7 @@ create table csen.limit_parameter (
     constraint limit_parameter_dictionary_chk check (dictionary is null or value_type = 'LIST')
 );
 
--- Свой перечень значений параметра, у которого нет готового справочника: підрозділи, джерела угод
+-- Свой перечень значений параметра, у которого нет справочника: джерела угод
 create table csen.limit_parameter_value (
     parameter_id bigint  not null references csen.limit_parameter,
     code         text    not null,
@@ -68,7 +69,13 @@ create view csen.limit_dictionary_value as
     union all
     select 'currency', 'Валюти', code, name, is_active from csen.currency
     union all
-    select 'counterparty', 'Контрагенти', code, name, is_active from csen.counterparty;
+    select 'counterparty', 'Контрагенти', code, name, is_active from csen.counterparty
+    union all
+    select 'department', 'Підрозділи', code, name, is_active from csen.department
+    union all
+    select 'counterparty_group', 'Групи контрагентів', code, name, is_active from csen.counterparty_group
+    union all
+    select 'country', 'Країни', code, name, is_active from csen.country;
 
 -- Все значения параметров LIST, откуда бы они ни брались
 create view csen.limit_parameter_option as
@@ -1440,35 +1447,23 @@ insert into csen.limit_parameter (sort_order, code, name, value_type, dictionary
     ( 10, 'dealType',          'Тип угоди',           'LIST',  'security_deal_type', null,  'Купівля, продаж, РЕПО, погашення'),
     ( 20, 'dealSource',        'Джерело угоди',       'LIST',  null,                 null,  'Звідки прийшла угода'),
     ( 30, 'securityType',      'Вид цінного паперу',  'LIST',  'security_type',      null,  null),
-    ( 40, 'department',        'Підрозділ',           'LIST',  null,                 null,  'Чия угода'),
+    ( 40, 'department',        'Підрозділ',           'LIST',  'department',         null,  'Чия угода'),
     ( 50, 'portfolio',         'Портфель',            'LIST',  'security_portfolio', null,  null),
     ( 60, 'currency',          'Валюта номіналу',     'LIST',  'currency',           null,  '«Іноземна валюта» — це умова «усі, крім UAH»'),
     ( 70, 'daysToMaturity',    'Строк до погашення',  'RANGE', null,                 'дн.', 'Днів від дати розрахунку до погашення: папір сам переходить у коротший строк'),
-    ( 80, 'counterpartyGroup', 'Група контрагента',   'LIST',  null,                 null,  null),
+    ( 80, 'counterpartyGroup', 'Група контрагента',   'LIST',  'counterparty_group', null,  null),
     ( 90, 'counterparty',      'Контрагент',          'LIST',  'counterparty',       null,  null),
-    (100, 'issuerCountry',     'Країна емітента',     'LIST',  null,                 null,  null),
+    (100, 'issuerCountry',     'Країна емітента',     'LIST',  'country',            null,  null),
     (110, 'isin',              'ISIN',                'TEXT',  null,                 null,  'Папери ведуть в іншій системі, тому коди вводять вручну');
 
+-- Джерело угоди — свой перечень, а не справочник: какими будут угоди, ещё не решено
 insert into csen.limit_parameter_value (parameter_id, sort_order, code, name)
 select p.id, v.sort_order, v.code, v.name
   from (values
-        ('dealSource',        1, 'DEALER',     'Дилерська угода'),
-        ('dealSource',        2, 'BROKER',     'Брокерська заявка'),
-        ('dealSource',        3, 'MOBILE',     'Мобільний застосунок'),
-        ('department',        1, 'MARKETS',    'Ринки капіталів'),
-        ('department',        2, 'ALM',        'ALM'),
-        ('counterpartyGroup', 1, 'BANK',       'Банк'),
-        ('counterpartyGroup', 2, 'LEGAL',      'Юридична особа (не банк)'),
-        ('counterpartyGroup', 3, 'INDIVIDUAL', 'Фізична особа'),
-        ('issuerCountry',     1, 'UA',         'Україна'),
-        ('issuerCountry',     2, 'US',         'США'),
-        ('issuerCountry',     3, 'GB',         'Велика Британія'),
-        ('issuerCountry',     4, 'DE',         'Німеччина'),
-        ('issuerCountry',     5, 'FR',         'Франція'),
-        ('issuerCountry',     6, 'IT',         'Італія'),
-        ('issuerCountry',     7, 'CA',         'Канада'),
-        ('issuerCountry',     8, 'JP',         'Японія')
-       ) v (parameter, sort_order, code, name)
-  join csen.limit_parameter p on p.code = v.parameter;
+        (1, 'DEALER', 'Дилерська угода'),
+        (2, 'BROKER', 'Брокерська заявка'),
+        (3, 'MOBILE', 'Мобільний застосунок')
+       ) v (sort_order, code, name)
+  join csen.limit_parameter p on p.code = 'dealSource';
 
 commit;

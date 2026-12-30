@@ -117,6 +117,12 @@ export const NAV_ITEMS: readonly NavEntry[] = [
         icon: 'tune',
         permissions: viewPermissions(LimitsAccess.Parameters),
       },
+      {
+        path: '/limits/dictionaries',
+        title: 'Довідники',
+        icon: 'list_alt',
+        permissions: viewPermissions(LimitsAccess.Dictionaries),
+      },
     ],
   },
 

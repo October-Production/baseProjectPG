@@ -8,8 +8,8 @@ import { permissionGuard } from '@core/auth/auth.guards';
 const TITLE = 'Treasury Portal';
 
 /**
- * Блок «Ліміти»: деревья лимитов и параметры, из которых их собирают. Устроен как блок «Цінні
- * папери»: у каждого пункта своя пара прав и свой canMatch.
+ * Блок «Ліміти»: деревья лимитов, параметры, из которых их собирают, и справочники со значениями
+ * параметров. Устроен как блок «Цінні папери»: у каждого пункта своя пара прав и свой canMatch.
  */
 export const LIMITS_ROUTES: Routes = [
   { path: '', pathMatch: 'full', redirectTo: firstAllowedPage },
@@ -35,9 +35,23 @@ export const LIMITS_ROUTES: Routes = [
     title: `Параметри · Ліміти · ${TITLE}`,
     loadComponent: () => import('./pages/limit-parameters/limit-parameters').then(m => m.LimitParameters),
   },
+  {
+    path: 'dictionaries',
+    canMatch: [permissionGuard(...viewPermissions(LimitsAccess.Dictionaries))],
+    title: `Довідники · Ліміти · ${TITLE}`,
+    loadComponent: () =>
+      import('./pages/limit-dictionaries/limit-dictionaries').then(m => m.LimitDictionaries),
+  },
 ];
 
 /** /limits без пункта — первая страница блока, на которую у пользователя есть права. */
 function firstAllowedPage(): string {
-  return inject(Auth).can(...viewPermissions(LimitsAccess.Trees)) ? 'trees' : 'parameters';
+  const auth = inject(Auth);
+  if (auth.can(...viewPermissions(LimitsAccess.Trees))) {
+    return 'trees';
+  }
+  if (auth.can(...viewPermissions(LimitsAccess.Parameters))) {
+    return 'parameters';
+  }
+  return 'dictionaries';
 }

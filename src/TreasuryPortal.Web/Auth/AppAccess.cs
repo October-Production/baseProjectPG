@@ -82,6 +82,15 @@ public static class AppPermissions
     /// <summary>Параметри лімітів: добавление, правка, деактивация. Проверяет и база.</summary>
     public const string LimitParameterWrite = "TPLimitParameterWrite";
 
+    /// <summary>
+    /// Довідники блоку «Ліміти» (підрозділи, групи контрагентів, країни): просмотр всех значений,
+    /// включая неактивные. Списки в окнах лимитов сюда не относятся: они приходят вместе с параметрами.
+    /// </summary>
+    public const string LimitDictionaryRead = "TPLimitDictionaryRead";
+
+    /// <summary>Довідники блоку «Ліміти»: добавление, правка, деактивация. Проверяет и база.</summary>
+    public const string LimitDictionaryWrite = "TPLimitDictionaryWrite";
+
     // Пример для сущности: добавляя её, заводите пару Read/Write и вписывайте в All.
     // public const string PaymentOrderRead = "TPPaymentOrderRead";
     // public const string PaymentOrderWrite = "TPPaymentOrderWrite";
@@ -101,6 +110,8 @@ public static class AppPermissions
         LimitWrite,
         LimitParameterRead,
         LimitParameterWrite,
+        LimitDictionaryRead,
+        LimitDictionaryWrite,
     ];
 }
 
